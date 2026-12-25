@@ -12,8 +12,22 @@ läuft im Browser und ist direkt in Home Assistant eingebunden
 |---|---|
 | `download_path` | Zielordner für Downloads, z. B. `/media/jdownloader` oder `/share/downloads` |
 | `dark_mode` | Dunkles Design der Oberfläche |
+| `click_n_load` | Klassisches Click'n'Load ohne Kopplungscode annehmen (JDownloader fragt je Webseite nach) |
 | `myjd_email` / `myjd_password` | MyJDownloader-Konto (leer lassen, wenn nicht genutzt) |
 | `myjd_device_name` | Gerätename in MyJDownloader |
+
+## Links vom Browser senden (Link-Brücke)
+
+Ersatz für die eingestellte MyJDownloader-Erweiterung, ohne Cloud-Konto. Im Heimnetz
+`http://<ip-von-home-assistant>:9667` öffnen; dort gibt es:
+
+1. eine **Erweiterung** für Chrome, Edge, Brave, Vivaldi und Opera (Rechtsklick und Click'n'Load),
+2. ein **Lesezeichen** für jeden Browser,
+3. **Click'n'Load ohne Erweiterung** über einen Windows-Befehl.
+
+Der nötige **Kopplungscode** steht im Protokoll der App. Für einen neuen Code die Datei
+`linkbruecke_code` im Konfigurationsordner löschen und die App neu starten.
+Port 9667 nicht ins Internet freigeben.
 
 ## Daten
 

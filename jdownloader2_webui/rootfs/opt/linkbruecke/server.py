@@ -1,0 +1,243 @@
+#!/usr/bin/env python3
+"""Link-Bruecke: nimmt Links aus dem Heimnetz an und reicht sie an JDownloader weiter.
+
+/api/*            nur mit Kopplungscode (Erweiterung, Lesezeichen)
+/flash/*, jdcheck klassisches Click'n'Load ohne Code; JDownloader fragt je Webseite selbst nach
+"""
+import hmac, io, json, os, re, secrets, socket, sys, zipfile
+import http.client
+from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
+from pathlib import Path
+from urllib.parse import parse_qs, urlencode, urlsplit
+
+HERE = Path(__file__).resolve().parent
+PORT = int(os.environ.get("LB_PORT", "9667"))
+JD = ("127.0.0.1", int(os.environ.get("LB_JD_PORT", "9666")))
+CODE_FILE = Path(os.environ.get("LB_CODE_FILE", "/config/linkbruecke_code"))
+OPTIONS = Path(os.environ.get("LB_OPTIONS", "/data/options.json"))
+WAIT = float(os.environ.get("LB_WAIT", "15"))
+MAX_BODY = 8 * 1024 * 1024
+# Muss zum Eintrag in 56-ha-options.sh passen.
+TRUSTED = "jdownloader-webui.local"
+NATIVE = {"/jdcheck.js", "/jdcheckjson", "/crossdomain.xml", "/flash", "/flash/",
+          "/flash/add", "/flash/addcrypted", "/flash/addcrypted2"}
+
+
+def load_code():
+    try:
+        code = CODE_FILE.read_text().strip()
+        if len(code) >= 12:
+            return code
+    except OSError:
+        pass
+    raw = "".join(secrets.choice("abcdefghjkmnpqrstuvwxyz23456789") for _ in range(16))
+    code = "-".join(raw[i:i + 4] for i in range(0, 16, 4))
+    fd = os.open(CODE_FILE, os.O_WRONLY | os.O_CREAT | os.O_TRUNC, 0o600)
+    with os.fdopen(fd, "w") as f:
+        f.write(code + "\n")
+    return code
+
+
+def native_enabled():
+    try:
+        return bool(json.loads(OPTIONS.read_text()).get("click_n_load", True))
+    except (OSError, ValueError):
+        return True
+
+
+def host_of(value):
+    try:
+        return (urlsplit(value).hostname or "").lower().rstrip(".")
+    except ValueError:
+        return ""
+
+
+def forbidden_source(value):
+    """Quellen, denen JDownloader ohne Rueckfrage traut, duerfen nicht von aussen kommen."""
+    h = host_of(value)
+    return (h == TRUSTED or h.endswith("." + TRUSTED) or h == "localhost" or h.startswith("127.")
+            or h in ("::1", "0.0.0.0") or TRUSTED in (value or "").lower()
+            or "/flashgot" in (value or "").lower())
+
+
+def to_jd(method, path, body=None, headers=None):
+    c = http.client.HTTPConnection(*JD, timeout=WAIT)
+    try:
+        c.request(method, path, body=body, headers=headers or {})
+        r = c.getresponse()
+        return r.status, r.getheader("Content-Type", "text/html"), r.read(MAX_BODY)
+    finally:
+        c.close()
+
+
+def clean_links(value):
+    if isinstance(value, str):
+        value = re.split(r"\s+", value)
+    out = []
+    for u in value if isinstance(value, list) else []:
+        if isinstance(u, str) and re.match(r"(?i)^(https?|ftp|magnet):\S+$", u.strip()) and u.strip() not in out:
+            out.append(u.strip())
+    return out
+
+
+class Handler(BaseHTTPRequestHandler):
+    server_version = "LinkBruecke"
+    sys_version = ""
+    timeout = 60
+
+    def log_message(self, fmt, *args):  # keine Links ins Protokoll
+        pass
+
+    def send(self, status, data, ctype="application/json; charset=utf-8", extra=None):
+        if isinstance(data, (dict, list)):
+            data = json.dumps(data, ensure_ascii=False)
+        if isinstance(data, str):
+            data = data.encode()
+        self.send_response(status)
+        self.send_header("Content-Type", ctype)
+        self.send_header("Content-Length", str(len(data)))
+        self.send_header("X-Content-Type-Options", "nosniff")
+        self.send_header("X-Frame-Options", "DENY")
+        self.send_header("Referrer-Policy", "no-referrer")
+        self.send_header("Cache-Control", "no-store")
+        for k, v in (extra or {}).items():
+            self.send_header(k, v)
+        self.end_headers()
+        if self.command != "HEAD":
+            self.wfile.write(data)
+
+    def body(self):
+        try:
+            n = int(self.headers.get("Content-Length") or 0)
+        except ValueError:
+            n = -1
+        if n < 0 or n > MAX_BODY:
+            self.close_connection = True
+            return None
+        return self.rfile.read(n)
+
+    def authorized(self):
+        got = (self.headers.get("X-Kopplungscode") or "").strip().lower()
+        return hmac.compare_digest(got.encode(), self.server.code.encode())
+
+    def do_OPTIONS(self):
+        if urlsplit(self.path).path in NATIVE and native_enabled():
+            return self.send(204, b"", extra={
+                "Access-Control-Allow-Origin": "*", "Access-Control-Allow-Methods": "GET, POST",
+                "Access-Control-Allow-Headers": "Content-Type", "Access-Control-Allow-Private-Network": "true"})
+        self.send(404, {"ok": False})
+
+    def do_GET(self):
+        path = urlsplit(self.path).path
+        if path in NATIVE:
+            return self.native("GET")
+        if path in ("/", "/senden"):
+            page = "index.html" if path == "/" else "senden.html"
+            return self.send(200, (HERE / page).read_bytes(), "text/html; charset=utf-8")
+        if path == "/erweiterung.zip":
+            buf = io.BytesIO()
+            with zipfile.ZipFile(buf, "w", zipfile.ZIP_DEFLATED) as z:
+                for f in sorted((HERE / "extension").iterdir()):
+                    z.write(f, "jdownloader-link-bruecke/" + f.name)
+            return self.send(200, buf.getvalue(), "application/zip", {
+                "Content-Disposition": 'attachment; filename="jdownloader-link-bruecke.zip"'})
+        if path == "/api/status":
+            if not self.authorized():
+                return self.send(401, {"ok": False, "meldung": "Kopplungscode stimmt nicht."})
+            try:
+                to_jd("GET", "/jdcheck.js")
+                return self.send(200, {"ok": True, "meldung": "Verbunden, JDownloader läuft."})
+            except (OSError, http.client.HTTPException):
+                return self.send(503, {"ok": False, "meldung": "Code stimmt, aber JDownloader antwortet noch nicht."})
+        self.send(404, {"ok": False, "meldung": "Nicht gefunden."})
+
+    do_HEAD = do_GET
+
+    def do_POST(self):
+        path = urlsplit(self.path).path
+        if path in NATIVE:
+            return self.native("POST")
+        if path not in ("/api/add", "/api/cnl"):
+            self.close_connection = True
+            return self.send(404, {"ok": False, "meldung": "Nicht gefunden."})
+        if not self.authorized():
+            self.close_connection = True
+            return self.send(401, {"ok": False, "meldung": "Kopplungscode stimmt nicht."})
+        raw = self.body()
+        try:
+            data = json.loads(raw or b"")
+            assert isinstance(data, dict)
+        except (ValueError, AssertionError):
+            return self.send(400, {"ok": False, "meldung": "Ungültige Anfrage."})
+        fields = {}
+        for key in ("source", "package", "passwords"):
+            if isinstance(data.get(key), str) and data[key]:
+                fields[key] = data[key]
+        if path == "/api/add":
+            links = clean_links(data.get("urls"))
+            if not links:
+                return self.send(400, {"ok": False, "meldung": "Keine Links gefunden."})
+            fields["urls"] = "\r\n".join(links)
+            target, text = "/flash/add", f"{len(links)} Link(s) an JDownloader gesendet."
+        else:
+            for key in ("crypted", "jk", "k"):
+                if isinstance(data.get(key), str) and data[key]:
+                    fields[key] = data[key]
+            if "crypted" not in fields:
+                return self.send(400, {"ok": False, "meldung": "Click'n'Load-Daten unvollständig."})
+            target = "/flash/addcrypted2" if ("jk" in fields or "k" in fields) else "/flash/addcrypted"
+            text = "Click'n'Load an JDownloader gesendet."
+        try:
+            _, _, answer = to_jd("POST", target, urlencode(fields), {
+                "Content-Type": "application/x-www-form-urlencoded",
+                "Referer": f"http://{TRUSTED}/", "User-Agent": "Link-Bruecke"})
+        except socket.timeout:
+            return self.send(202, {"ok": True, "meldung": "Bitte in der JDownloader-Oberfläche einmal auf Erlauben klicken."})
+        except (OSError, http.client.HTTPException):
+            return self.send(503, {"ok": False, "meldung": "JDownloader antwortet nicht. Läuft er schon?"})
+        if answer.strip().lower().startswith(b"failed"):
+            return self.send(502, {"ok": False, "meldung": "JDownloader hat die Links abgelehnt."})
+        self.send(200, {"ok": True, "meldung": text})
+
+    def native(self, method):
+        raw = self.body() if method == "POST" else None
+        if not native_enabled():
+            return self.send(403, "failed\r\n", "text/plain")
+        if method == "POST" and raw is None:
+            return self.send(413, "failed\r\n", "text/plain")
+        referer = self.headers.get("Referer")
+        params = parse_qs(urlsplit(self.path).query)
+        try:
+            form = parse_qs((raw or b"").decode("utf-8", "replace"))
+        except ValueError:
+            return self.send(400, "failed\r\n", "text/plain")
+        sources = [referer or ""] + params.get("source", []) + form.get("source", [])
+        if any(forbidden_source(s) for s in sources if s):
+            return self.send(403, "failed\r\n", "text/plain")
+        headers = {"User-Agent": self.headers.get("User-Agent", "Browser")}
+        if referer:
+            headers["Referer"] = referer
+        if method == "POST":
+            headers["Content-Type"] = self.headers.get("Content-Type", "application/x-www-form-urlencoded")
+        cors = {"Access-Control-Allow-Origin": "*"}
+        try:
+            status, ctype, answer = to_jd(method, self.path, raw, headers)
+        except socket.timeout:
+            return self.send(200, "success\r\n", "text/plain", cors)  # wartet auf Erlaubnis in JDownloader
+        except (OSError, http.client.HTTPException):
+            return self.send(503, "failed\r\n", "text/plain", cors)
+        if urlsplit(self.path).path == "/jdcheck.js":
+            ctype = "text/javascript"
+        self.send(status, answer, ctype, cors)
+
+
+def main():
+    srv = ThreadingHTTPServer(("0.0.0.0", PORT), Handler)
+    srv.daemon_threads = True
+    srv.code = load_code()
+    print(f"Link-Bruecke bereit auf Port {PORT}. Kopplungscode: {srv.code}", flush=True)
+    srv.serve_forever()
+
+
+if __name__ == "__main__":
+    sys.exit(main())

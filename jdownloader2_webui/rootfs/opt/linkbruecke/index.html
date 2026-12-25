@@ -1,0 +1,20 @@
+<!doctype html><html lang="de"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>JDownloader Link-Brücke</title>
+<style>:root{color-scheme:light dark}body{font:16px/1.55 system-ui,sans-serif;max-width:720px;margin:2rem auto;padding:0 1rem}section{border:1px solid #8885;border-radius:20px;padding:1rem 1.3rem;margin:1rem 0}h1{font-size:1.5rem}h2{font-size:1.1rem;margin:.2rem 0}code,pre{background:#8882;border-radius:8px;padding:.15rem .4rem}pre{padding:.8rem;white-space:pre-wrap;word-break:break-word}.b{display:inline-block;background:#1769d2;color:#fff;border:0;border-radius:99px;padding:.55rem 1.1rem;text-decoration:none;font:inherit;cursor:pointer}input{font:inherit;padding:.5rem .8rem;border-radius:99px;border:1px solid #8888;width:15rem;max-width:100%}</style>
+<h1>JDownloader Link-Brücke</h1>
+<section><h2>Kopplungscode</h2><p>Der Code steht in Home Assistant unter <b>Einstellungen → Apps → JDownloader 2 → Protokoll</b> („Kopplungscode“).</p>
+<input id="code" placeholder="xxxx-xxxx-xxxx-xxxx" autocomplete="off" aria-label="Kopplungscode"> <button class="b" id="test">Speichern und testen</button><p id="msg" role="status"></p></section>
+<section><h2>1. Erweiterung (Chrome, Edge, Brave, Vivaldi, Opera)</h2><p>Rechtsklick „Mit JDownloader herunterladen“ und Click'n'Load.</p>
+<p><a class="b" href="/erweiterung.zip">Erweiterung herunterladen</a></p><ol><li>ZIP in einen Ordner entpacken, der dort bleiben kann.</li><li><code>chrome://extensions</code> öffnen, oben rechts <b>Entwicklermodus</b> einschalten.</li><li><b>Entpackte Erweiterung laden</b> und den Ordner <code>jdownloader-link-bruecke</code> wählen.</li><li>Auf das Symbol klicken und Adresse <code class="o"></code> und Kopplungscode eintragen.</li></ol></section>
+<section><h2>2. Lesezeichen (jeder Browser)</h2><p>In die Lesezeichenleiste ziehen. Ein Klick übernimmt die markierten Links einer Seite, ohne Markierung alle:</p><p><a class="b" id="bm" href="#">An JDownloader</a></p></section>
+<section><h2>3. Click'n'Load ohne Erweiterung (jeder Browser)</h2><p>Einmalig unter Windows die <b>Eingabeaufforderung als Administrator</b> öffnen und ausführen:</p><pre id="on"></pre><p>Rückgängig machen:</p><pre>netsh interface portproxy delete v4tov4 listenaddress=127.0.0.1 listenport=9666</pre><p>Auf diesem PC darf dann kein eigener JDownloader laufen. Beim ersten Mal je Webseite fragt JDownloader in seiner Oberfläche nach.</p></section>
+<script>
+const $=i=>document.getElementById(i),store={get(){try{return localStorage.getItem('code')||''}catch{return ''}},set(v){try{localStorage.setItem('code',v)}catch{}}};
+document.querySelectorAll('.o').forEach(e=>e.textContent=location.origin);
+$('code').value=store.get();
+$('test').onclick=async()=>{const c=$('code').value.trim();try{const r=await fetch('/api/status',{headers:{'X-Kopplungscode':c}});const j=await r.json();if(r.status!==401)store.set(c);$('msg').textContent=j.meldung}catch{$('msg').textContent='Keine Verbindung oder ungültiger Code.'}};
+$('bm').href="javascript:(()=>{const s=getSelection(),n=!s||s.isCollapsed,u=[...new Set([...document.links].filter(l=>n||s.containsNode(l,true)).map(l=>l.href).filter(h=>/^(https?|ftp|magnet):/i.test(h)))];open("+JSON.stringify(location.origin+'/senden')+"+'#'+encodeURIComponent(JSON.stringify({u,s:location.href,t:document.title})))})()";
+$('bm').onclick=e=>{e.preventDefault();$('msg').textContent='';alert('Bitte in die Lesezeichenleiste ziehen.')};
+const ip=/^\d+(\.\d+){3}$/.test(location.hostname)?location.hostname:'IP-VON-HOME-ASSISTANT';
+$('on').textContent='netsh interface portproxy add v4tov4 listenaddress=127.0.0.1 listenport=9666 connectaddress='+ip+' connectport='+(location.port||80);
+</script></html>
