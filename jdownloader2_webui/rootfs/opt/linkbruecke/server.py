@@ -14,6 +14,7 @@ from pathlib import Path
 from urllib.parse import parse_qs, urlencode, urlsplit
 
 import anmeldung
+import uebersicht
 import waechter
 
 HERE = Path(__file__).resolve().parent
@@ -268,6 +269,9 @@ class Handler(BaseHTTPRequestHandler):
         if path in ("/", "/senden", "/waechter"):
             page = "index.html" if path == "/" else path[1:] + ".html"
             return self.send(200, (HERE / page).read_bytes(), "text/html; charset=utf-8")
+        if path in ("/design.css", "/design.js"):
+            kind = "text/css" if path.endswith("css") else "text/javascript"
+            return self.send(200, (HERE / path[1:]).read_bytes(), kind + "; charset=utf-8")
         if path == "/erweiterung.zip":
             buf = io.BytesIO()
             with zipfile.ZipFile(buf, "w", zipfile.ZIP_DEFLATED) as z:
@@ -281,6 +285,10 @@ class Handler(BaseHTTPRequestHandler):
                 return self.send(400, {"ok": False})
             proof = hmac.new(self.server.code.encode(), b"ping:" + nonce.encode(), hashlib.sha256).hexdigest()
             return self.send(200, {"ok": True, "beweis": proof})
+        if path == "/api/uebersicht":
+            if not self.authorized():
+                return
+            return self.watch(lambda w: self.server.overview.data())
         if path in ("/api/waechter", "/api/waechter/vorschlaege"):
             if not self.authorized():
                 return
@@ -309,7 +317,7 @@ class Handler(BaseHTTPRequestHandler):
             return self.native("POST")
         if path.startswith("/jd/"):
             return self.surface()
-        if path not in ("/api/add", "/api/cnl", "/api/waechter"):
+        if path not in ("/api/add", "/api/cnl", "/api/waechter", "/api/uebersicht"):
             self.close_connection = True
             return self.send(404, {"ok": False, "meldung": "Nicht gefunden."})
         if not self.authorized():
@@ -320,6 +328,8 @@ class Handler(BaseHTTPRequestHandler):
             assert isinstance(data, dict)
         except (ValueError, AssertionError):
             return self.send(400, {"ok": False, "meldung": "Ungültige Anfrage."})
+        if path == "/api/uebersicht":
+            return self.watch(lambda w: {"ok": True, "meldung": self.server.overview.act(data)})
         if path == "/api/waechter":
             actions = {"speichern": lambda w: w.store(data), "loeschen": lambda w: w.delete(data.get("id")),
                        "pruefen": lambda w: w.check_now(data.get("id"))}
@@ -406,6 +416,7 @@ def main():
     srv.limit = FailLimit()
     srv.login = anmeldung.Login()
     srv.watcher = waechter.start()
+    srv.overview = uebersicht.Overview()
     print(f"Link-Bruecke bereit auf Port {PORT}. Kopplungscode: {srv.code}", flush=True)
     srv.serve_forever()
 

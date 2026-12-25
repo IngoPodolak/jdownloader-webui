@@ -1,5 +1,9 @@
 # Änderungen
 
+## 26.09.1-7
+
+- Neue Startseite auf Port 9667: Tempo mit Verlauf, Downloads mit Fortschritt, Starten/Anhalten, Ablagefläche für Links sowie .dlc- und .txt-Dateien, schwebende Leiste. Themes Glas, Schwarz, Spiegel, Hell und Automatisch.
+
 ## 26.09.1-6
 
 - Neu: Anmeldung mit dem Home-Assistant-Konto und JDownloader-Oberfläche über Port 9667 bzw. die eigene Internet-Adresse (Option `ha_url`).
