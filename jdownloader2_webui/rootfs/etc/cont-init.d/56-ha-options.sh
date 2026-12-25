@@ -13,9 +13,17 @@ setjson() { # datei jq-filter [args...]
 
 # Downloadordner
 P="$(opt download_path)"; [ -n "$P" ] || P=/media/jdownloader
-mkdir -p "$P"
-setjson org.jdownloader.settings.GeneralSettings.json --arg p "$P" '.defaultdownloadfolder = $p'
-echo "Downloadordner: $P"
+# Nur uebernehmen, wenn die Option neu ist oder geaendert wurde. Sonst gilt, was in JDownloader eingestellt ist.
+GS=org.jdownloader.settings.GeneralSettings.json
+LAST="$CFG/../downloadordner_option"
+CUR="$(jq -r '.defaultdownloadfolder // empty' "$CFG/$GS" 2>/dev/null)"
+if [ -z "$CUR" ] || { [ -f "$LAST" ] && [ "$(cat "$LAST")" != "$P" ]; }; then
+    mkdir -p "$P"
+    setjson "$GS" --arg p "$P" '.defaultdownloadfolder = $p'
+    CUR="$P"
+fi
+printf '%s' "$P" > "$LAST"
+echo "Downloadordner: $CUR"
 
 # Link-Bruecke: Anfragen mit gueltigem Kopplungscode ohne Rueckfrage annehmen.
 # JDownloader legt Listen in einer eigenen Datei je Schluessel ab.

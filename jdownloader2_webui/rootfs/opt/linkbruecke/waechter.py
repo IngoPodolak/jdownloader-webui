@@ -10,6 +10,7 @@ from pathlib import Path
 API = ("127.0.0.1", int(os.environ.get("LB_API_PORT", "3128")))
 STATE = Path(os.environ.get("LB_WATCH_FILE", "/config/linkwaechter.json"))
 OPTIONS = Path(os.environ.get("LB_OPTIONS", "/data/options.json"))
+JD_SETTINGS = Path(os.environ.get("LB_JD_SETTINGS", "/config/cfg/org.jdownloader.settings.GeneralSettings.json"))
 POLL = float(os.environ.get("LB_WATCH_POLL", "3"))
 CRAWL_MAX = float(os.environ.get("LB_WATCH_MAX", "1800"))
 RETRY = float(os.environ.get("LB_WATCH_RETRY", "300"))
@@ -48,6 +49,13 @@ def call(path, *params, timeout=60):
 
 
 def default_folder():
+    """Ordner, der in JDownloader eingestellt ist, sonst der aus den App-Optionen."""
+    try:
+        p = json.loads(JD_SETTINGS.read_text()).get("defaultdownloadfolder")
+        if isinstance(p, str) and p.startswith("/"):
+            return p
+    except (OSError, ValueError, AttributeError):
+        pass
     try:
         p = json.loads(OPTIONS.read_text()).get("download_path")
     except (OSError, ValueError):

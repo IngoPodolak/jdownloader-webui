@@ -1,5 +1,10 @@
 # Änderungen
 
+## 26.09.1-8
+
+- Ein in JDownloader geänderter Downloadordner bleibt nach einem Neustart erhalten.
+- Die Startseite zeigt den eingestellten Ordner und dessen freien Platz.
+
 ## 26.09.1-7
 
 - Neue Startseite auf Port 9667: Tempo mit Verlauf, Downloads mit Fortschritt, Starten/Anhalten, Ablagefläche für Links sowie .dlc- und .txt-Dateien, schwebende Leiste. Themes Glas, Schwarz, Spiegel, Hell und Automatisch.

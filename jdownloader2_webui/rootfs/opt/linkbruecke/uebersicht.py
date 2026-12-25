@@ -37,11 +37,12 @@ class Overview:
                          "dateien": p.get("childCount") or 0, "fertig": done, "an": on, "laeuft": bool(p.get("running")),
                          "tempo": max(p.get("speed") or 0, 0), "status": p.get("status") or ""})
         rows.sort(key=lambda r: (not r["laeuft"], r["fertig"], not r["an"]))  # behaelt sonst die Reihenfolge
+        folder = waechter.default_folder()
         try:
-            free = shutil.disk_usage(waechter.default_folder()).free
+            free = shutil.disk_usage(folder).free
         except OSError:
             free = None
-        return {"ok": True, "zustand": state, "tempo": speed, "verlauf": list(self.history), "frei": free,
+        return {"ok": True, "zustand": state, "tempo": speed, "verlauf": list(self.history), "frei": free, "ordner": folder,
                 "rest": round(left / speed) if speed and left else None,
                 "aktiv": sum(r["laeuft"] for r in rows),
                 "wartend": sum(r["an"] and not r["fertig"] and not r["laeuft"] for r in rows),

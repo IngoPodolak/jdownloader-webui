@@ -10,7 +10,7 @@ läuft im Browser und ist direkt in Home Assistant eingebunden
 
 | Option | Bedeutung |
 |---|---|
-| `download_path` | Zielordner für Downloads, z. B. `/media/jdownloader` oder `/share/downloads` |
+| `download_path` | Gilt beim ersten Start und wenn du den Wert hier änderst; sonst bleibt der in JDownloader eingestellte Ordner. Zielordner für Downloads, z. B. `/media/jdownloader` oder `/share/downloads` |
 | `dark_mode` | Dunkles Design der Oberfläche |
 | `click_n_load` | Klassisches Click'n'Load ohne Kopplungscode annehmen (JDownloader fragt je Webseite nach) |
 | `ha_url` | Adresse von Home Assistant, wie du sie im Browser aufrufst, z. B. `https://ha.example.com`. Schaltet auf Port 9667 die Anmeldung mit dem Home-Assistant-Konto und die JDownloader-Oberfläche unter `/jd/` ein |
