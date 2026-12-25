@@ -1,5 +1,5 @@
 name: JDownloader 2 (Web-Oberfläche)
-version: "26.09.1-4"
+version: "26.09.1-5"
 slug: jdownloader2_webui
 description: JDownloader 2 mit vollständiger Web-Oberfläche direkt in Home Assistant (wie bei ZimaOS), optional zusätzlich MyJDownloader.
 url: https://github.com/IngoPodolak/jdownloader-webui
@@ -26,7 +26,7 @@ ports:
   9667/tcp: 9667
 ports_description:
   5800/tcp: Web-Oberfläche (für Ingress nicht nötig)
-  9667/tcp: Link-Brücke (Browser-Erweiterung, Lesezeichen, Click'n'Load)
+  9667/tcp: Link-Brücke (Browser-Erweiterung, Lesezeichen, Click'n'Load) und Link-Wächter
   3129/tcp: MyJDownloader Direktverbindung (optional)
 environment:
   KEEP_APP_RUNNING: "1"

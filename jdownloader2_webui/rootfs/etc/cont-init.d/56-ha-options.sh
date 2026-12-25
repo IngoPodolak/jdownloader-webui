@@ -23,6 +23,10 @@ A="$CFG/org.jdownloader.api.RemoteAPIConfig.externinterfaceauth.json"
 jq -e 'type == "array"' "$A" >/dev/null 2>&1 || echo '[]' > "$A"
 jq -c '. + ["jdownloader-webui.local"] | unique' "$A" | sponge "$A"
 
+# Link-Waechter: lokale JDownloader-Schnittstelle, nur innerhalb des Containers erreichbar
+setjson org.jdownloader.api.RemoteAPIConfig.json \
+    '.deprecatedapienabled = true | .deprecatedapilocalhostonly = true | .deprecatedapiport = 3128'
+
 # MyJDownloader (optional)
 MJ=org.jdownloader.api.myjdownloader.MyJDownloaderSettings.json
 E="$(opt myjd_email)"; PW="$(opt myjd_password)"; N="$(opt myjd_device_name)"

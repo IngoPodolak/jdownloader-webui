@@ -1,5 +1,9 @@
 # Änderungen
 
+## 26.09.1-5
+
+- Neu: Link-Wächter. Prüft gespeicherte Ordner- und Sammellinks regelmäßig und lädt nur neu dazugekommene Dateien.
+
 ## 26.09.1-4
 
 - Link-Brücke auch von unterwegs nutzbar (über Tunnel/Reverse-Proxy mit HTTPS), Erweiterung 1.1.0 mit zweiter Adresse.

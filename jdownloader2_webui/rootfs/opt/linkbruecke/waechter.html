@@ -1,0 +1,48 @@
+<!doctype html><html lang="de"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>JDownloader Link-Wächter</title>
+<style>:root{color-scheme:light dark}*{box-sizing:border-box}[hidden]{display:none!important}body{font:16px/1.5 system-ui,sans-serif;max-width:760px;margin:2rem auto;padding:0 1rem}section,article{border:1px solid #8885;border-radius:20px;padding:1rem 1.3rem;margin:1rem 0}h1{font-size:1.5rem}h2{font-size:1.1rem;margin:.1rem 0;overflow-wrap:anywhere}p{margin:.5rem 0}label{display:block;margin:.8rem 0}label>span{display:block;font-weight:600}input:not([type=checkbox]),select{font:inherit;width:100%;padding:.5rem .8rem;border-radius:14px;border:1px solid #8888;background:Field;color:FieldText}label.c{display:flex;gap:.6rem;align-items:flex-start}label.c input{margin-top:.3rem}button{background:#1769d2;color:#fff;border:0;border-radius:99px;padding:.55rem 1.1rem;font:inherit;cursor:pointer}button.g{background:#8883;color:inherit}button:disabled{opacity:.5}.r{display:flex;flex-wrap:wrap;gap:.5rem;margin-top:.8rem}.s{opacity:.75;font-size:.9rem;overflow-wrap:anywhere}.e{color:#c62828}@media(prefers-color-scheme:dark){.e{color:#ff8a80}}details{margin:.5rem 0}ul{margin:.3rem 0;padding-left:1.2rem;overflow-wrap:anywhere}#v button{display:block;width:100%;text-align:left;border-radius:14px;margin:.4rem 0;overflow-wrap:anywhere}</style>
+<h1>Link-Wächter</h1><p>Prüft Ordner- und Sammellinks regelmäßig und lädt nur Dateien, die neu dazugekommen sind. <a href="/">Zur Link-Brücke</a></p>
+<section id="login"><h2>Kopplungscode</h2><p>Steht in Home Assistant unter <b>Einstellungen → Apps → JDownloader 2 → Protokoll</b>.</p><input id="code" aria-label="Kopplungscode" placeholder="xxxx-xxxx-xxxx-xxxx" autocomplete="off"><div class="r"><button id="ok">Öffnen</button></div></section>
+<p id="msg" role="status"></p>
+<main id="app" hidden>
+<div id="list"></div>
+<div class="r"><button id="add">Link hinzufügen</button><button class="g" id="pick">Aus der Downloadliste wählen</button></div>
+<section id="v" hidden></section>
+<form id="f" hidden><section><h2 id="ft"></h2>
+<label><span>Link</span><input name="url" type="url" required placeholder="https://…"></label>
+<label><span>Name</span><input name="name" maxlength="120" placeholder="frei lassen für automatisch"></label>
+<label><span>Zielordner</span><input name="ordner"></label>
+<label><span>Prüfen</span><select name="stunden"><option value="1">jede Stunde</option><option value="3">alle 3 Stunden</option><option value="6">alle 6 Stunden</option><option value="12">alle 12 Stunden</option><option value="24" selected>täglich</option><option value="72">alle 3 Tage</option><option value="168">wöchentlich</option></select></label>
+<label id="first"><span>Dateien, die jetzt schon im Link sind</span><select name="erstes"><option value="nur_neue">nicht laden, nur künftig neue</option><option value="alle">laden, was im Zielordner noch fehlt</option></select></label>
+<label class="c"><input type="checkbox" name="starten" checked><span>Downloads automatisch starten (startet die ganze Downloadliste, falls sie angehalten ist)</span></label>
+<div class="r"><button>Speichern</button><button type="button" class="g" id="x">Abbrechen</button></div></section></form>
+</main>
+<script>
+const $=i=>document.getElementById(i),f=$('f');let code='',edit=null,base='',timer,data={links:[]};
+try{code=localStorage.getItem('code')||''}catch{}
+const say=(t,bad)=>{$('msg').textContent=t||'';$('msg').className=bad?'e':''};
+const el=(t,txt,c)=>{const e=document.createElement(t);if(txt!=null)e.textContent=txt;if(c)e.className=c;return e};
+async function api(path,body){let r,j;try{r=await fetch('/api/waechter'+path,{method:body?'POST':'GET',headers:{'X-Kopplungscode':code,...(body&&{'Content-Type':'application/json'})},body:body&&JSON.stringify(body)});j=await r.json()}catch{throw Error('Keine Verbindung.')}
+if(r.status===401){$('login').hidden=false;$('app').hidden=true}if(!r.ok)throw Error(j.meldung);return j}
+const when=t=>new Date(t*1000).toLocaleString('de-DE',{dateStyle:'short',timeStyle:'short'});
+const every=h=>[...f.stunden.options].find(o=>o.value==h)?.text;
+function draw(){const L=$('list'),open=new Set([...L.querySelectorAll('details[open]')].map(d=>d.dataset.id));L.replaceChildren();
+if(!data.links.length)L.append(el('p','Noch kein Link eingetragen.'));
+for(const w of data.links){const a=el('article'),run=data.laeuft===w.id;a.append(el('h2',w.name),el('p',w.url,'s'),el('p','Ziel: '+w.ordner,'s'));
+a.append(el('p',run?'Wird gerade geprüft …':w.sofort&&!w.fehler?'Prüfung steht an …':w.ergebnis,w.fehler&&!run?'e':''));
+a.append(el('p',(w.aktiv?'Prüfung '+every(w.stunden):'Angehalten')+(w.zuletzt?' · zuletzt '+when(w.zuletzt):'')+(w.aktiv&&w.naechste?' · nächste '+when(w.naechste):''),'s'));
+if(w.neu.length){const d=el('details');d.dataset.id=w.id;d.open=open.has(w.id);d.append(el('summary','Zuletzt neu'+(w.neu_am?' am '+when(w.neu_am):'')));const u=el('ul');w.neu.forEach(n=>u.append(el('li',n)));d.append(u);a.append(d)}
+const r=el('div',null,'r'),b=(t,fn,c='g')=>{const x=el('button',t,c);x.disabled=run;x.onclick=()=>act(fn);r.append(x)};
+b('Jetzt prüfen',()=>api('',{aktion:'pruefen',id:w.id}),'');b('Bearbeiten',()=>{form(w)});b(w.aktiv?'Anhalten':'Fortsetzen',()=>api('',{...w,aktion:'speichern',aktiv:!w.aktiv}));
+b('Entfernen',()=>{if(confirm('„'+w.name+'“ nicht mehr überwachen? Geladene Dateien bleiben erhalten.'))return api('',{aktion:'loeschen',id:w.id})});a.append(r);L.append(a)}}
+async function load(){clearTimeout(timer);data=await api('');base=data.ordner;$('login').hidden=true;$('app').hidden=false;try{localStorage.setItem('code',code)}catch{}draw();timer=setTimeout(()=>load().catch(e=>say(e.message,1)),data.laeuft||data.links.some(w=>w.sofort)?4000:30000)}
+async function act(fn){try{const j=await fn();if(j){say(j.meldung);await load()}}catch(e){say(e.message,1)}}
+function form(w){edit=w?.id?w:null;f.reset();$('v').hidden=true;$('ft').textContent=edit?'Link bearbeiten':'Link hinzufügen';if(w){for(const k of['url','name','ordner'])f.elements[k].value=w[k]||'';if(edit){f.stunden.value=w.stunden;f.starten.checked=w.starten}}
+f.ordner.placeholder=base+'/<Name>';$('first').hidden=!!edit;f.hidden=false;f.scrollIntoView({behavior:'smooth'})}
+f.onsubmit=e=>{e.preventDefault();act(async()=>{const j=await api('',{aktion:'speichern',id:edit?.id,aktiv:edit?edit.aktiv:true,url:f.url.value,name:f.elements.name.value,ordner:f.ordner.value,stunden:+f.stunden.value,erstes:f.erstes.value,starten:f.starten.checked});f.hidden=true;return j})};
+$('x').onclick=()=>f.hidden=true;$('add').onclick=()=>form();
+$('pick').onclick=()=>act(async()=>{say('Lese Downloadliste …');const j=await api('/vorschlaege');say('');const v=$('v');f.hidden=true;v.replaceChildren(el('h2','Links aus der Downloadliste'));if(!j.links.length)v.append(el('p','Keine Ordner- oder Sammellinks gefunden. Du kannst den Link von Hand eintragen.'));
+for(const s of j.links){const b=el('button',null,'g');b.append(el('b',s.name||s.url),el('div',s.url+' · '+s.dateien+' Datei(en)','s'));b.onclick=()=>form(s);v.append(b)}v.hidden=false});
+$('ok').onclick=()=>{code=$('code').value.trim();say('');load().catch(e=>say(e.message,1))};$('code').onkeydown=e=>{if(e.key==='Enter')$('ok').click()};
+$('code').value=code;if(code)load().catch(e=>say(e.message,1));
+</script></html>

@@ -38,6 +38,22 @@ davor setzen, z. B. Cloudflare Tunnel: Hostname `links.example.com`, Ziel
 Von außen geht alles nur mit Kopplungscode. Click'n'Load ohne Erweiterung (Weg 3) ist dort
 gesperrt. Nach 10 falschen Codes wird der Absender 10 Minuten gebremst.
 
+## Link-Wächter
+
+`http://<ip-von-home-assistant>:9667/waechter` prüft Ordner- und Sammellinks regelmäßig
+(stündlich bis wöchentlich) und lädt nur Dateien, die neu dazugekommen sind.
+
+- Links von Hand eintragen oder mit **Aus der Downloadliste wählen** übernehmen.
+- Beim ersten Mal werden vorhandene Dateien nur gemerkt. Alternativ wird geladen, was im
+  Zielordner noch fehlt.
+- Bereits geladene Dateien bleiben gemerkt, auch wenn sie verschoben, umbenannt oder aus der
+  Downloadliste entfernt wurden.
+- Alle Dateien eines Links landen in einem Zielordner, Unterordner werden nicht nachgebildet.
+- Eine Datei mit gleichem Namen und gleicher Adresse, aber neuem Inhalt gilt nicht als neu.
+
+Die Liste liegt in `linkwaechter.json` im Konfigurationsordner. Der Wächter nutzt die lokale
+JDownloader-Schnittstelle (Port 3128), die nur innerhalb der App erreichbar ist.
+
 ## Daten
 
 - Einstellungen von JDownloader liegen im Add-on-Konfigurationsordner

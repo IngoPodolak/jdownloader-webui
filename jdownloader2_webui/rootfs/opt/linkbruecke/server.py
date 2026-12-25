@@ -3,6 +3,7 @@
 
 /api/*            nur mit Kopplungscode (Erweiterung, Lesezeichen)
 /api/ping         beweist der Erweiterung, dass sie mit der richtigen Bruecke spricht
+/api/waechter     Links regelmaessig auf neue Dateien pruefen (siehe waechter.py)
 /flash/*, jdcheck klassisches Click'n'Load ohne Code, nur im Heimnetz; JDownloader fragt je Webseite nach
 """
 import hashlib, hmac, io, ipaddress, json, os, re, secrets, socket, sys, threading, time, zipfile
@@ -10,6 +11,8 @@ import http.client
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 from urllib.parse import parse_qs, urlencode, urlsplit
+
+import waechter
 
 HERE = Path(__file__).resolve().parent
 PORT = int(os.environ.get("LB_PORT", "9667"))
@@ -183,8 +186,8 @@ class Handler(BaseHTTPRequestHandler):
         path = urlsplit(self.path).path
         if path in NATIVE:
             return self.native("GET")
-        if path in ("/", "/senden"):
-            page = "index.html" if path == "/" else "senden.html"
+        if path in ("/", "/senden", "/waechter"):
+            page = "index.html" if path == "/" else path[1:] + ".html"
             return self.send(200, (HERE / page).read_bytes(), "text/html; charset=utf-8")
         if path == "/erweiterung.zip":
             buf = io.BytesIO()
@@ -199,6 +202,12 @@ class Handler(BaseHTTPRequestHandler):
                 return self.send(400, {"ok": False})
             proof = hmac.new(self.server.code.encode(), b"ping:" + nonce.encode(), hashlib.sha256).hexdigest()
             return self.send(200, {"ok": True, "beweis": proof})
+        if path in ("/api/waechter", "/api/waechter/vorschlaege"):
+            if not self.authorized():
+                return
+            if path == "/api/waechter":
+                return self.send(200, self.server.watcher.listing())
+            return self.watch(lambda w: {"ok": True, "links": w.suggestions()})
         if path == "/api/status":
             if not self.authorized():
                 return
@@ -215,7 +224,7 @@ class Handler(BaseHTTPRequestHandler):
         path = urlsplit(self.path).path
         if path in NATIVE:
             return self.native("POST")
-        if path not in ("/api/add", "/api/cnl"):
+        if path not in ("/api/add", "/api/cnl", "/api/waechter"):
             self.close_connection = True
             return self.send(404, {"ok": False, "meldung": "Nicht gefunden."})
         if not self.authorized():
@@ -226,6 +235,13 @@ class Handler(BaseHTTPRequestHandler):
             assert isinstance(data, dict)
         except (ValueError, AssertionError):
             return self.send(400, {"ok": False, "meldung": "Ungültige Anfrage."})
+        if path == "/api/waechter":
+            actions = {"speichern": lambda w: w.store(data), "loeschen": lambda w: w.delete(data.get("id")),
+                       "pruefen": lambda w: w.check_now(data.get("id"))}
+            action = actions.get(str(data.get("aktion")))
+            if not action:
+                return self.send(400, {"ok": False, "meldung": "Ungültige Anfrage."})
+            return self.watch(lambda w: {"ok": True, "meldung": action(w)})
         fields = {}
         for key in ("source", "package", "passwords"):
             if isinstance(data.get(key), str) and data[key]:
@@ -255,6 +271,16 @@ class Handler(BaseHTTPRequestHandler):
         if answer.strip().lower().startswith(b"failed"):
             return self.send(502, {"ok": False, "meldung": "JDownloader hat die Links abgelehnt."})
         self.send(200, {"ok": True, "meldung": text})
+
+    def watch(self, action):
+        try:
+            return self.send(200, action(self.server.watcher))
+        except waechter.WatchError as e:
+            return self.send(400, {"ok": False, "meldung": str(e)})
+        except waechter.Unreachable:
+            return self.send(503, {"ok": False, "meldung": "JDownloader antwortet nicht. Läuft er schon?"})
+        except OSError:
+            return self.send(500, {"ok": False, "meldung": "Speichern fehlgeschlagen."})
 
     def native(self, method):
         raw = self.body() if method == "POST" else None
@@ -293,6 +319,7 @@ def main():
     srv.daemon_threads = True
     srv.code = load_code()
     srv.limit = FailLimit()
+    srv.watcher = waechter.start()
     print(f"Link-Bruecke bereit auf Port {PORT}. Kopplungscode: {srv.code}", flush=True)
     srv.serve_forever()
 
