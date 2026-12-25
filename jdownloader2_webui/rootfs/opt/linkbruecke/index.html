@@ -1,7 +1,8 @@
 <!doctype html><html lang="de"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <title>JDownloader Link-Brücke</title>
 <style>:root{color-scheme:light dark}body{font:16px/1.55 system-ui,sans-serif;max-width:720px;margin:2rem auto;padding:0 1rem}section{border:1px solid #8885;border-radius:20px;padding:1rem 1.3rem;margin:1rem 0}h1{font-size:1.5rem}h2{font-size:1.1rem;margin:.2rem 0}code,pre{background:#8882;border-radius:8px;padding:.15rem .4rem}pre{padding:.8rem;white-space:pre-wrap;word-break:break-word}.b{display:inline-block;background:#1769d2;color:#fff;border:0;border-radius:99px;padding:.55rem 1.1rem;text-decoration:none;font:inherit;cursor:pointer}input{font:inherit;padding:.5rem .8rem;border-radius:99px;border:1px solid #8888;width:15rem;max-width:100%}</style>
-<h1>JDownloader Link-Brücke</h1>
+<h1>JDownloader</h1>
+<section id="ui" hidden><h2>Oberfläche</h2><p>Downloads, Linksammler und Einstellungen.</p><p><a class="b" href="/jd/">JDownloader öffnen</a> &nbsp; <a href="/abmelden">Abmelden</a></p></section>
 <section><h2>Kopplungscode</h2><p>Der Code steht in Home Assistant unter <b>Einstellungen → Apps → JDownloader 2 → Protokoll</b> („Kopplungscode“).</p>
 <input id="code" placeholder="xxxx-xxxx-xxxx-xxxx" autocomplete="off" aria-label="Kopplungscode"> <button class="b" id="test">Speichern und testen</button><p id="msg" role="status"></p></section>
 <section><h2>Link-Wächter</h2><p>Prüft Ordner- und Sammellinks regelmäßig und lädt nur neue Dateien.</p><p><a class="b" href="/waechter">Link-Wächter öffnen</a></p></section>
@@ -13,6 +14,7 @@
 const $=i=>document.getElementById(i),store={get(){try{return localStorage.getItem('code')||''}catch{return ''}},set(v){try{localStorage.setItem('code',v)}catch{}}};
 document.querySelectorAll('.o').forEach(e=>e.textContent=location.origin);
 $('code').value=store.get();
+fetch('/api/ich').then(r=>r.json()).then(j=>{if(j.angemeldet){$('ui').hidden=false;store.set(j.code);$('code').value=j.code}}).catch(()=>{});
 $('test').onclick=async()=>{const c=$('code').value.trim();try{const r=await fetch('/api/status',{headers:{'X-Kopplungscode':c}});const j=await r.json();if(r.status!==401)store.set(c);$('msg').textContent=j.meldung}catch{$('msg').textContent='Keine Verbindung oder ungültiger Code.'}};
 $('bm').href="javascript:(()=>{const s=getSelection(),n=!s||s.isCollapsed,u=[...new Set([...document.links].filter(l=>n||s.containsNode(l,true)).map(l=>l.href).filter(h=>/^(https?|ftp|magnet):/i.test(h)))];open("+JSON.stringify(location.origin+'/senden')+"+'#'+encodeURIComponent(JSON.stringify({u,s:location.href,t:document.title})))})()";
 $('bm').onclick=e=>{e.preventDefault();$('msg').textContent='';alert('Bitte in die Lesezeichenleiste ziehen.')};

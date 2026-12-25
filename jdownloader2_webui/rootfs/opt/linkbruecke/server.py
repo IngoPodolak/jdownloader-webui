@@ -2,16 +2,18 @@
 """Link-Bruecke: nimmt Links aus dem Heimnetz an und reicht sie an JDownloader weiter.
 
 /api/*            nur mit Kopplungscode (Erweiterung, Lesezeichen)
+/jd/*, /          Oberflaeche und Startseite, nur nach Anmeldung mit Home Assistant (siehe anmeldung.py)
 /api/ping         beweist der Erweiterung, dass sie mit der richtigen Bruecke spricht
 /api/waechter     Links regelmaessig auf neue Dateien pruefen (siehe waechter.py)
 /flash/*, jdcheck klassisches Click'n'Load ohne Code, nur im Heimnetz; JDownloader fragt je Webseite nach
 """
-import hashlib, hmac, io, ipaddress, json, os, re, secrets, socket, sys, threading, time, zipfile
+import hashlib, hmac, html, io, ipaddress, json, os, re, secrets, socket, sys, threading, time, zipfile
 import http.client
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 from urllib.parse import parse_qs, urlencode, urlsplit
 
+import anmeldung
 import waechter
 
 HERE = Path(__file__).resolve().parent
@@ -175,6 +177,61 @@ class Handler(BaseHTTPRequestHandler):
         self.send(401, {"ok": False, "meldung": "Kopplungscode stimmt nicht."})
         return False
 
+    def base(self):
+        host = self.headers.get("Host") or ""
+        return ("https://" if self.external() else "http://") + host
+
+    def redirect(self, target, *cookies):
+        self.send_response(303)
+        self.send_header("Location", target)
+        secure = "; Secure" if self.external() else ""
+        for name, value, age in cookies:
+            self.send_header("Set-Cookie", f"{name}={value}; Path=/; Max-Age={age}; HttpOnly; SameSite=Lax{secure}")
+        for k, v in (("Cache-Control", "no-store"), ("Referrer-Policy", "no-referrer"), ("Content-Length", "0")):
+            self.send_header(k, v)
+        self.end_headers()
+
+    def signed_in(self):
+        return bool(anmeldung.ha_url()) and self.server.login.valid(self.headers)
+
+    def ask_login(self, wanted):
+        target, state = self.server.login.start(self.base(), wanted)
+        self.redirect(target, (anmeldung.STATE, state, 600))
+
+    def notice(self, status, text):
+        page = ('<!doctype html><html lang="de"><meta charset="utf-8"><meta name="viewport" content="width=device-width">'
+                '<title>JDownloader</title><style>:root{color-scheme:light dark}body{font:17px/1.5 system-ui;max-width:32rem;'
+                f'margin:20vh auto;padding:0 1rem}}</style><p>{html.escape(text)}</p><p><a href="/">Zur Startseite</a></p></html>')
+        self.send(status, page, "text/html; charset=utf-8")
+
+    def surface(self):
+        """JDownloader-Oberflaeche, nur nach Anmeldung mit Home Assistant."""
+        if not anmeldung.ha_url():
+            return self.notice(403, "Für die Oberfläche bitte zuerst in den App-Optionen die Adresse von Home Assistant (ha_url) eintragen.")
+        websocket = (self.headers.get("Upgrade") or "").lower() == "websocket"
+        if not self.signed_in():
+            self.close_connection = True
+            if websocket or self.command != "GET" or urlsplit(self.path).path != "/jd/":
+                return self.send(401, "Nicht angemeldet.", "text/plain; charset=utf-8")
+            return self.ask_login("/jd/")
+        if (websocket or self.command == "POST") and not anmeldung.same_origin(self.headers):
+            self.close_connection = True
+            return self.send(403, "Nicht erlaubt.", "text/plain; charset=utf-8")
+        body = self.body() if self.command == "POST" else None
+        started = False
+        try:
+            if websocket:
+                started = True
+                return anmeldung.tunnel(self, self.path[3:])
+            return anmeldung.proxy(self, self.path[3:], body)
+        except (OSError, http.client.HTTPException):
+            self.close_connection = True
+            if not started and not getattr(self, "_headers_buffer", None):
+                try:
+                    self.notice(503, "Die JDownloader-Oberfläche antwortet gerade nicht. Bitte gleich noch einmal versuchen.")
+                except OSError:
+                    pass
+
     def do_OPTIONS(self):
         if urlsplit(self.path).path in NATIVE and native_enabled() and not self.external():
             return self.send(204, b"", extra={
@@ -186,6 +243,28 @@ class Handler(BaseHTTPRequestHandler):
         path = urlsplit(self.path).path
         if path in NATIVE:
             return self.native("GET")
+        if path == "/jd":
+            return self.redirect("/jd/")
+        if path.startswith("/jd/"):
+            return self.surface()
+        if path == "/anmeldung":
+            if not anmeldung.ha_url():
+                return self.redirect("/")
+            q = parse_qs(urlsplit(self.path).query)
+            try:
+                session, page = self.server.login.finish(
+                    self.base(), self.headers, q.get("code", [""])[0], q.get("state", [""])[0])
+            except anmeldung.LoginError as e:
+                return self.notice(403, str(e))
+            return self.redirect(page, (anmeldung.COOKIE, session, anmeldung.DAYS * 86400), (anmeldung.STATE, "", 0))
+        if path == "/abmelden":
+            return self._logout()
+        if path == "/api/ich":
+            ok = self.signed_in()
+            return self.send(200, {"angemeldet": ok, "anmeldung": bool(anmeldung.ha_url()),
+                                   "code": self.server.code if ok else ""})
+        if path in ("/", "/waechter") and anmeldung.ha_url() and not self.signed_in():
+            return self.ask_login(path)
         if path in ("/", "/senden", "/waechter"):
             page = "index.html" if path == "/" else path[1:] + ".html"
             return self.send(200, (HERE / page).read_bytes(), "text/html; charset=utf-8")
@@ -220,10 +299,16 @@ class Handler(BaseHTTPRequestHandler):
 
     do_HEAD = do_GET
 
+    def _logout(self):
+        self.send(200, '<!doctype html><html lang="de"><meta charset="utf-8"><title>Abgemeldet</title><p>Abgemeldet. <a href="/">Wieder anmelden</a></p></html>',
+                  "text/html; charset=utf-8", {"Set-Cookie": f"{anmeldung.COOKIE}=; Path=/; Max-Age=0; HttpOnly; SameSite=Lax"})
+
     def do_POST(self):
         path = urlsplit(self.path).path
         if path in NATIVE:
             return self.native("POST")
+        if path.startswith("/jd/"):
+            return self.surface()
         if path not in ("/api/add", "/api/cnl", "/api/waechter"):
             self.close_connection = True
             return self.send(404, {"ok": False, "meldung": "Nicht gefunden."})
@@ -319,6 +404,7 @@ def main():
     srv.daemon_threads = True
     srv.code = load_code()
     srv.limit = FailLimit()
+    srv.login = anmeldung.Login()
     srv.watcher = waechter.start()
     print(f"Link-Bruecke bereit auf Port {PORT}. Kopplungscode: {srv.code}", flush=True)
     srv.serve_forever()

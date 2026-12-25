@@ -7,5 +7,6 @@ const $=i=>document.getElementById(i);let d={};try{d=JSON.parse(decodeURICompone
 history.replaceState(null,'','/senden');
 $('l').value=Array.isArray(d.u)?d.u.join('\n'):'';$('src').textContent=d.s?'Quelle: '+d.s:'';
 try{$('c').value=localStorage.getItem('code')||''}catch{}
+fetch('/api/ich').then(r=>r.json()).then(j=>{if(j.code)$('c').value=j.code}).catch(()=>{});
 $('go').onclick=async()=>{const c=$('c').value.trim();$('m').textContent='Sende …';try{const r=await fetch('/api/add',{method:'POST',headers:{'Content-Type':'application/json','X-Kopplungscode':c},body:JSON.stringify({urls:$('l').value,source:typeof d.s==='string'?d.s:''})});const j=await r.json();if(r.status!==401)try{localStorage.setItem('code',c)}catch{}$('m').textContent=j.meldung}catch{$('m').textContent='Keine Verbindung.'}};
 </script></html>

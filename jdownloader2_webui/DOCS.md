@@ -13,6 +13,8 @@ läuft im Browser und ist direkt in Home Assistant eingebunden
 | `download_path` | Zielordner für Downloads, z. B. `/media/jdownloader` oder `/share/downloads` |
 | `dark_mode` | Dunkles Design der Oberfläche |
 | `click_n_load` | Klassisches Click'n'Load ohne Kopplungscode annehmen (JDownloader fragt je Webseite nach) |
+| `ha_url` | Adresse von Home Assistant, wie du sie im Browser aufrufst, z. B. `https://ha.example.com`. Schaltet auf Port 9667 die Anmeldung mit dem Home-Assistant-Konto und die JDownloader-Oberfläche unter `/jd/` ein |
+| `only_admins` | Nur Administratoren von Home Assistant dürfen sich dort anmelden |
 | `myjd_email` / `myjd_password` | MyJDownloader-Konto (leer lassen, wenn nicht genutzt) |
 | `myjd_device_name` | Gerätename in MyJDownloader |
 
@@ -35,7 +37,11 @@ davor setzen, z. B. Cloudflare Tunnel: Hostname `links.example.com`, Ziel
 `http://<ip-von-home-assistant>:9667`. In der Erweiterung diese Adresse als
 „Adresse unterwegs“ eintragen; zuhause wird weiter der direkte Weg genutzt.
 
-Von außen geht alles nur mit Kopplungscode. Click'n'Load ohne Erweiterung (Weg 3) ist dort
+Ist `ha_url` gesetzt, verlangen Startseite und JDownloader-Oberfläche die Anmeldung mit dem
+Home-Assistant-Konto (gilt 14 Tage je Browser). Um alle Anmeldungen zu beenden, die Datei
+`linkbruecke_sitzung` im Konfigurationsordner löschen und die App neu starten.
+
+Links senden geht von außen nur mit Kopplungscode. Click'n'Load ohne Erweiterung (Weg 3) ist dort
 gesperrt. Nach 10 falschen Codes wird der Absender 10 Minuten gebremst.
 
 ## Link-Wächter

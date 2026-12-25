@@ -1,5 +1,10 @@
 # Änderungen
 
+## 26.09.1-6
+
+- Neu: Anmeldung mit dem Home-Assistant-Konto und JDownloader-Oberfläche über Port 9667 bzw. die eigene Internet-Adresse (Option `ha_url`).
+- Der Kopplungscode wird nach der Anmeldung automatisch eingetragen.
+
 ## 26.09.1-5
 
 - Neu: Link-Wächter. Prüft gespeicherte Ordner- und Sammellinks regelmäßig und lädt nur neu dazugekommene Dateien.

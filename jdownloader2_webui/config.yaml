@@ -1,5 +1,5 @@
 name: JDownloader 2 (Web-Oberfläche)
-version: "26.09.1-5"
+version: "26.09.1-6"
 slug: jdownloader2_webui
 description: JDownloader 2 mit vollständiger Web-Oberfläche direkt in Home Assistant (wie bei ZimaOS), optional zusätzlich MyJDownloader.
 url: https://github.com/IngoPodolak/jdownloader-webui
@@ -36,11 +36,14 @@ options:
   download_path: /media/jdownloader
   dark_mode: true
   click_n_load: true
+  only_admins: true
   myjd_device_name: JDownloader Home Assistant
 schema:
   download_path: str
   dark_mode: bool
   click_n_load: bool?
+  ha_url: url?
+  only_admins: bool?
   myjd_email: str?
   myjd_password: password?
   myjd_device_name: str?
