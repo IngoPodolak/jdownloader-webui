@@ -3,19 +3,26 @@ const sites = (a = []) => {
   $('sites').textContent = a.length ? "Click'n'Load immer erlaubt für: " + a.join(', ') : '';
   $('reset').hidden = !a.length;
 };
-chrome.storage.local.get(['url', 'code', 'allowed']).then((s) => {
-  $('url').value = s.url || 'http://homeassistant.local:9667';
+chrome.storage.local.get(['url', 'away', 'code', 'allowed']).then((s) => {
+  $('url').value = s.url ?? 'http://homeassistant.local:9667';
+  $('away').value = s.away || '';
   $('code').value = s.code || '';
   sites(s.allowed);
 });
+const origin = (raw, scheme) => {
+  raw = raw.trim();
+  return raw ? new URL(/^https?:\/\//i.test(raw) ? raw : scheme + raw).origin : '';
+};
 $('save').onclick = async () => {
-  let url;
+  let url, away;
   try {
-    const raw = $('url').value.trim();
-    url = new URL(/^https?:\/\//i.test(raw) ? raw : 'http://' + raw).origin;
-  } catch { $('msg').textContent = 'Die Adresse ist ungültig.'; return; }
+    url = origin($('url').value, 'http://');
+    away = origin($('away').value, 'https://');
+  } catch { $('msg').textContent = 'Eine Adresse ist ungültig.'; return; }
+  if (away && !away.startsWith('https://')) { $('msg').textContent = 'Unterwegs bitte nur mit https://, sonst geht der Code unverschlüsselt durchs Netz.'; return; }
   $('url').value = url;
-  await chrome.storage.local.set({ url, code: $('code').value.trim() });
+  $('away').value = away;
+  await chrome.storage.local.set({ url, away, code: $('code').value.trim() });
   $('msg').textContent = 'Teste …';
   $('msg').textContent = (await chrome.runtime.sendMessage({ type: 'test' })).m;
 };

@@ -2,9 +2,10 @@
 """Link-Bruecke: nimmt Links aus dem Heimnetz an und reicht sie an JDownloader weiter.
 
 /api/*            nur mit Kopplungscode (Erweiterung, Lesezeichen)
-/flash/*, jdcheck klassisches Click'n'Load ohne Code; JDownloader fragt je Webseite selbst nach
+/api/ping         beweist der Erweiterung, dass sie mit der richtigen Bruecke spricht
+/flash/*, jdcheck klassisches Click'n'Load ohne Code, nur im Heimnetz; JDownloader fragt je Webseite nach
 """
-import hmac, io, json, os, re, secrets, socket, sys, zipfile
+import hashlib, hmac, io, ipaddress, json, os, re, secrets, socket, sys, threading, time, zipfile
 import http.client
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
@@ -17,6 +18,7 @@ CODE_FILE = Path(os.environ.get("LB_CODE_FILE", "/config/linkbruecke_code"))
 OPTIONS = Path(os.environ.get("LB_OPTIONS", "/data/options.json"))
 WAIT = float(os.environ.get("LB_WAIT", "15"))
 MAX_BODY = 8 * 1024 * 1024
+MAX_FAILS, FAIL_WINDOW = 10, 600  # Fehlversuche je Absender in Sekunden
 # Muss zum Eintrag in 56-ha-options.sh passen.
 TRUSTED = "jdownloader-webui.local"
 NATIVE = {"/jdcheck.js", "/jdcheckjson", "/crossdomain.xml", "/flash", "/flash/",
@@ -80,6 +82,40 @@ def clean_links(value):
     return out
 
 
+def is_local_name(host):
+    """IP aus privatem Netz, localhost, *.local oder Name ohne Punkt."""
+    try:
+        name = (urlsplit("//" + (host or "")).hostname or "").lower()
+    except ValueError:
+        return False
+    try:
+        ip = ipaddress.ip_address(name)
+        return ip.is_private or ip.is_loopback
+    except ValueError:
+        return bool(name) and ("." not in name or name.endswith(".local"))
+
+
+class FailLimit:
+    def __init__(self):
+        self.lock, self.fails = threading.Lock(), {}
+
+    def recent(self, who):
+        now = time.monotonic()
+        return [t for t in self.fails.get(who, []) if now - t < FAIL_WINDOW]
+
+    def blocked(self, who):
+        with self.lock:
+            return len(self.recent(who)) >= MAX_FAILS
+
+    def add(self, who):
+        with self.lock:
+            if len(self.fails) > 2000:
+                self.fails = {k: v for k in list(self.fails) if (v := self.recent(k))}
+                if len(self.fails) > 2000:
+                    self.fails.clear()
+            self.fails[who] = self.recent(who) + [time.monotonic()]
+
+
 class Handler(BaseHTTPRequestHandler):
     server_version = "LinkBruecke"
     sys_version = ""
@@ -116,12 +152,28 @@ class Handler(BaseHTTPRequestHandler):
             return None
         return self.rfile.read(n)
 
+    def external(self):
+        """Kam die Anfrage ueber Tunnel/Proxy oder einen oeffentlichen Namen? Im Zweifel ja."""
+        proxied = any(self.headers.get(h) for h in ("Cf-Connecting-Ip", "Cf-Ray", "X-Forwarded-For", "Forwarded"))
+        return proxied or not is_local_name(self.headers.get("Host"))
+
     def authorized(self):
+        """Prueft den Code und beantwortet die Anfrage bei Fehler gleich selbst."""
+        who = self.headers.get("Cf-Connecting-Ip") or self.client_address[0]
+        if self.server.limit.blocked(who):
+            self.close_connection = True
+            self.send(429, {"ok": False, "meldung": "Zu viele falsche Codes. Bitte in 10 Minuten erneut versuchen."})
+            return False
         got = (self.headers.get("X-Kopplungscode") or "").strip().lower()
-        return hmac.compare_digest(got.encode(), self.server.code.encode())
+        if hmac.compare_digest(got.encode(), self.server.code.encode()):
+            return True
+        self.server.limit.add(who)
+        self.close_connection = True
+        self.send(401, {"ok": False, "meldung": "Kopplungscode stimmt nicht."})
+        return False
 
     def do_OPTIONS(self):
-        if urlsplit(self.path).path in NATIVE and native_enabled():
+        if urlsplit(self.path).path in NATIVE and native_enabled() and not self.external():
             return self.send(204, b"", extra={
                 "Access-Control-Allow-Origin": "*", "Access-Control-Allow-Methods": "GET, POST",
                 "Access-Control-Allow-Headers": "Content-Type", "Access-Control-Allow-Private-Network": "true"})
@@ -141,9 +193,15 @@ class Handler(BaseHTTPRequestHandler):
                     z.write(f, "jdownloader-link-bruecke/" + f.name)
             return self.send(200, buf.getvalue(), "application/zip", {
                 "Content-Disposition": 'attachment; filename="jdownloader-link-bruecke.zip"'})
+        if path == "/api/ping":
+            nonce = parse_qs(urlsplit(self.path).query).get("n", [""])[0]
+            if not re.fullmatch(r"[0-9a-f]{32}", nonce):
+                return self.send(400, {"ok": False})
+            proof = hmac.new(self.server.code.encode(), b"ping:" + nonce.encode(), hashlib.sha256).hexdigest()
+            return self.send(200, {"ok": True, "beweis": proof})
         if path == "/api/status":
             if not self.authorized():
-                return self.send(401, {"ok": False, "meldung": "Kopplungscode stimmt nicht."})
+                return
             try:
                 to_jd("GET", "/jdcheck.js")
                 return self.send(200, {"ok": True, "meldung": "Verbunden, JDownloader läuft."})
@@ -161,8 +219,7 @@ class Handler(BaseHTTPRequestHandler):
             self.close_connection = True
             return self.send(404, {"ok": False, "meldung": "Nicht gefunden."})
         if not self.authorized():
-            self.close_connection = True
-            return self.send(401, {"ok": False, "meldung": "Kopplungscode stimmt nicht."})
+            return
         raw = self.body()
         try:
             data = json.loads(raw or b"")
@@ -201,7 +258,7 @@ class Handler(BaseHTTPRequestHandler):
 
     def native(self, method):
         raw = self.body() if method == "POST" else None
-        if not native_enabled():
+        if self.external() or not native_enabled():
             return self.send(403, "failed\r\n", "text/plain")
         if method == "POST" and raw is None:
             return self.send(413, "failed\r\n", "text/plain")
@@ -235,6 +292,7 @@ def main():
     srv = ThreadingHTTPServer(("0.0.0.0", PORT), Handler)
     srv.daemon_threads = True
     srv.code = load_code()
+    srv.limit = FailLimit()
     print(f"Link-Bruecke bereit auf Port {PORT}. Kopplungscode: {srv.code}", flush=True)
     srv.serve_forever()
 

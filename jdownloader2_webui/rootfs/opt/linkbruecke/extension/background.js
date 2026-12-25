@@ -15,20 +15,39 @@ const notify = (message, ok = true) => {
   chrome.notifications.create({ type: 'basic', iconUrl: 'icon128.png', title: 'JDownloader', message });
 };
 
+// Zuhause-Adresse nur nutzen, wenn dort wirklich die eigene Brücke antwortet.
+// Der Code selbst wird dafür nicht verschickt (fremde Netze könnten denselben Namen haben).
+async function isOwnBridge(url, code) {
+  try {
+    const n = [...crypto.getRandomValues(new Uint8Array(16))].map((b) => b.toString(16).padStart(2, '0')).join('');
+    const r = await fetch(url + '/api/ping?n=' + n, { signal: AbortSignal.timeout(2500) });
+    const { beweis } = await r.json();
+    const enc = new TextEncoder();
+    const key = await crypto.subtle.importKey('raw', enc.encode(code), { name: 'HMAC', hash: 'SHA-256' }, false, ['sign']);
+    const mac = new Uint8Array(await crypto.subtle.sign('HMAC', key, enc.encode('ping:' + n)));
+    return beweis === [...mac].map((b) => b.toString(16).padStart(2, '0')).join('');
+  } catch { return false; }
+}
+
 async function api(path, body) {
-  const { url, code } = await chrome.storage.local.get(['url', 'code']);
-  if (!url || !code) throw new Error('Bitte zuerst über das Symbol Adresse und Kopplungscode eintragen.');
+  const { url, away, code: raw } = await chrome.storage.local.get(['url', 'away', 'code']);
+  const code = (raw || '').trim().toLowerCase();
+  if (!(url || away) || !code) throw new Error('Bitte zuerst über das Symbol Adresse und Kopplungscode eintragen.');
+  // Ohne Adresse für unterwegs direkt senden, damit ein falscher Code klar gemeldet wird
+  const local = url && (!away || await isOwnBridge(url, code));
+  const base = local ? url : away;
   let r;
   try {
-    r = await fetch(url + path, {
+    r = await fetch(base + path, {
       method: body ? 'POST' : 'GET',
       headers: { 'X-Kopplungscode': code, ...(body && { 'Content-Type': 'application/json' }) },
       body: body && JSON.stringify(body), signal: AbortSignal.timeout(25000),
     });
-  } catch { throw new Error('Keine Verbindung zu ' + url); }
+  } catch { throw new Error('Keine Verbindung zu ' + base); }
   const j = await r.json().catch(() => ({}));
   if (!r.ok) throw new Error(j.meldung || 'Fehler ' + r.status);
-  return j.meldung;
+  if (!j.meldung) throw new Error('Unerwartete Antwort von ' + base);
+  return path === '/api/status' ? j.meldung + (local ? ' (Heimnetz)' : ' (unterwegs)') : j.meldung;
 }
 const report = (p) => p.then((m) => notify(m), (e) => notify(e.message, false));
 

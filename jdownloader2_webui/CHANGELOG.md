@@ -1,5 +1,10 @@
 # Änderungen
 
+## 26.09.1-4
+
+- Link-Brücke auch von unterwegs nutzbar (über Tunnel/Reverse-Proxy mit HTTPS), Erweiterung 1.1.0 mit zweiter Adresse.
+- Click'n'Load ohne Code ist von außen gesperrt, falsche Kopplungscodes werden gebremst.
+
 ## 26.09.1-3
 
 - Neu: Link-Brücke auf Port 9667 mit eigener Browser-Erweiterung (Rechtsklick, Click'n'Load), Lesezeichen für jeden Browser und Click'n'Load ohne Erweiterung.

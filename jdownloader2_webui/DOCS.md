@@ -27,7 +27,16 @@ Ersatz für die eingestellte MyJDownloader-Erweiterung, ohne Cloud-Konto. Im Hei
 
 Der nötige **Kopplungscode** steht im Protokoll der App. Für einen neuen Code die Datei
 `linkbruecke_code` im Konfigurationsordner löschen und die App neu starten.
-Port 9667 nicht ins Internet freigeben.
+
+### Von unterwegs
+
+Port 9667 nicht direkt am Router freigeben, sondern einen Tunnel oder Reverse-Proxy mit HTTPS
+davor setzen, z. B. Cloudflare Tunnel: Hostname `links.example.com`, Ziel
+`http://<ip-von-home-assistant>:9667`. In der Erweiterung diese Adresse als
+„Adresse unterwegs“ eintragen; zuhause wird weiter der direkte Weg genutzt.
+
+Von außen geht alles nur mit Kopplungscode. Click'n'Load ohne Erweiterung (Weg 3) ist dort
+gesperrt. Nach 10 falschen Codes wird der Absender 10 Minuten gebremst.
 
 ## Daten
 
