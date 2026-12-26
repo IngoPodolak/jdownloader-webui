@@ -54,7 +54,7 @@ def _shape(did, kind, p, wanted):
     elif "text" in wanted:
         secret = "Password" in name
         job["felder"] = [{"id": "text", "name": "Passwort" if secret else "Antwort", "art": "text", "wert": get("defaultmessage")}]
-        if secret:
+        if secret and name in LINK_PASSWORDS:
             job["felder"].append({"id": "liste", "name": "In die gemeinsame Passwortliste aufnehmen", "art": "checkbox"})
         job["knoepfe"] = [["ok", ok], ["nein", cancel]]
     elif name == "IfFileExistsDialogInterface":
@@ -146,7 +146,7 @@ def public(job, me):
             out["hinweis"] = "Ein Passwort hat schon nicht gepasst." if len(done) == 1 else f"{len(done)} Passwörter haben schon nicht gepasst."
         out["vorschlaege"] = left[:30] if me.admin else []  # die Liste sehen nur Administratoren
     elif job["typ"] == "ExtractPasswordDialogInterface":
-        out["hinweis"] = "Aus der Passwortliste hat keins gepasst."
+        out["hinweis"] = "Aus der Passwortliste hat keins gepasst. Passt deine Eingabe, nimmt JDownloader sie dort auf."
     return out
 
 

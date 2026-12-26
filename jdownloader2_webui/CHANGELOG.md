@@ -1,5 +1,9 @@
 # Änderungen
 
+## 26.09.1-20
+
+- Hinweis statt Häkchen beim Archivpasswort: JDownloader merkt sich passende Passwörter selbst.
+
 ## 26.09.1-19
 
 - **Rückfragen von JDownloader** erscheinen wie Captchas auf der Webseite und mit der Erweiterung 1.4.0 als Fenster: Passwort für Links und Archive, Zugangsdaten, „Datei existiert schon“ und Ja/Nein-Fragen.
