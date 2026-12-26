@@ -8,6 +8,20 @@ const MENUS = [
 chrome.runtime.onInstalled.addListener(() => chrome.contextMenus.removeAll(() => {
   for (const [id, title, contexts] of MENUS) chrome.contextMenus.create({ id, title, contexts });
 }));
+// Nach Installation oder „Neu laden“ auch schon offene Seiten versorgen, sonst geht Click'n'Load dort bis zum Neuladen nicht
+chrome.runtime.onInstalled.addListener(async () => {
+  for (const t of await chrome.tabs.query({ url: ['http://*/*', 'https://*/*'] })) {
+    const target = { tabId: t.id, allFrames: true };
+    chrome.scripting.executeScript({ target, files: ['relay.js'], injectImmediately: true })
+      .then(() => chrome.scripting.executeScript({ target, files: ['hook.js'], world: 'MAIN', injectImmediately: true })).catch(() => {});
+  }
+});
+// Protokoll für Click'n'Load: Seite, Weg und Ergebnis, nie die Links. Nur bis zum Schließen des Browsers.
+const trace = (host, text) => locked(async () => {
+  const { spur = [] } = await chrome.storage.session.get('spur');
+  await chrome.storage.session.set({ spur: [new Date().toLocaleTimeString('de-DE') + ' ' + host + ': ' + text, ...spur].slice(0, 12) });
+});
+const hostOf = (sender) => { try { return new URL(sender.origin || sender.url).hostname; } catch { return '?'; } };
 
 const notify = (message, ok = true) => {
   chrome.action.setBadgeBackgroundColor({ color: ok ? '#2e7d32' : '#c62828' });
@@ -52,7 +66,7 @@ async function request(path, body) {
   return { ...j, base };
 }
 const api = async (path, body) => (await request(path, body)).meldung;
-const report = (p) => p.then((m) => notify(m), (e) => notify(e.message, false));
+const report = (p) => p.then((m) => { notify(m); trace('JDownloader', m); }, (e) => { notify(e.message, false); trace('JDownloader', e.message); });
 
 function selectedLinks() {
   const s = getSelection();
@@ -85,7 +99,7 @@ const locked = (fn) => (queue = queue.then(fn, fn));
 async function handleCnl(data, sender) {
   let host;
   try { host = new URL(sender.origin).hostname; } catch { return; }
-  if (!host || !data || typeof data !== 'object' || !(data.crypted || data.urls)) return;
+  if (!host || !data || typeof data !== 'object' || !(data.crypted || data.urls)) { trace(host || '?', 'Übergabe ohne Links'); return; }
   const item = { data, source: sender.tab?.url || sender.url, host };
   const { allowed = [] } = await chrome.storage.local.get('allowed');
   if (allowed.includes(host)) return report(sendCnl(item));
@@ -178,6 +192,7 @@ chrome.runtime.onMessage.addListener((msg, sender, reply) => {
     origins().then(async (o) => { const ok = o.includes(sender.origin); if (ok) await openCaptchaWindow(); reply(ok); }).catch(() => reply(false));
     return true;
   }
+  if (msg.type === 'spur') { trace(hostOf(sender), msg.how + ' ' + msg.path); return; }
   if (msg.type === 'cnl') { handleCnl(msg.data, sender); return; }
   // Alles Weitere nur von den eigenen Seiten der Erweiterung
   if (!sender.url?.startsWith(chrome.runtime.getURL(''))) return;

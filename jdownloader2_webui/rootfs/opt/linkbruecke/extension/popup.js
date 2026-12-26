@@ -66,5 +66,6 @@ $('save').onclick = async () => {
   $('msg').textContent = r.m;
   if (r.s !== 401 && r.s !== 429) { stop = false; wanted = false; await poll(); }
 };
+$('log').ontoggle = async () => { const { spur = [] } = await chrome.storage.session.get('spur'); $('trace').textContent = spur.length ? spur.join('\n') : 'Seit dem Start des Browsers hat keine Seite Click\'n\'Load benutzt.'; };
 $('caps').onchange = () => chrome.storage.local.set({ captchas: $('caps').checked });
 $('reset').onclick = async () => { await chrome.storage.local.remove('allowed'); sites(); };

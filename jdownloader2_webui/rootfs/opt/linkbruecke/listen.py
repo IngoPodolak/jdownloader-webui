@@ -121,6 +121,7 @@ def add(data, links, owners, me):
         q["links"], done = "\r\n".join(links), f"{len(links)} Link(s) an JDownloader gesendet."
     elif text("jk") or text("k"):
         cnl = {k: data[k] for k in ("crypted", "jk", "k") if text(k)}
+        cnl["crypted"] = text("crypted").replace(" ", "+")  # manche Seiten schicken das Plus unverschluesselt
         q["links"] = "http://dummycnl.jdownloader.org/" + json.dumps(cnl).encode().hex().upper()
         done = "Click'n'Load an JDownloader gesendet."
     else:
