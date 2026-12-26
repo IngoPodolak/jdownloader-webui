@@ -4,6 +4,7 @@ from pathlib import Path
 from urllib.parse import urlsplit
 
 import captcha
+import fragen
 from benutzer import write
 from waechter import Unreachable, WatchError, call
 
@@ -68,11 +69,11 @@ class Background:
         except (OSError, ValueError, TypeError):
             pass
         self.open, self.told, self.error = None, None, ""
-        for job, name in ((self.speed, "tempo"), (self.news, "meldungen")):
-            threading.Thread(target=self.loop, args=(job,), name=name, daemon=True).start()
+        for job, name, step in ((self.speed, "tempo", STEP), (self.news, "meldungen", STEP), (fragen.try_list, "fragen", min(STEP, 3))):
+            threading.Thread(target=self.loop, args=(job, step), name=name, daemon=True).start()
 
     @staticmethod
-    def loop(job):
+    def loop(job, step):
         while True:
             try:
                 job()
@@ -80,7 +81,7 @@ class Background:
                 pass
             except Exception as e:  # Nebenaufgaben sollen weiterlaufen
                 print(f"Link-Bruecke: {type(e).__name__} in einer Nebenaufgabe: {e}", flush=True)
-            time.sleep(STEP)
+            time.sleep(step)
 
     # --- Tempo nach Uhrzeit
     def inside(self):
@@ -140,13 +141,13 @@ class Background:
         # JDownloader kann fertige Eintraege nach dem Entpacken sofort loeschen
         done += [(name, who) for name, who, almost in (self.open or {}).values() if almost]
         self.open = now
-        jobs = {j["id"]: j for j in captcha._jobs()}
+        jobs = {j["id"]: j for j in captcha.pending()}
         fresh = [j for i, j in jobs.items() if self.told is not None and i not in self.told]
         self.told = set(jobs)
         for name, who in done:
             self.tell(people, who, "Download fertig", name)
         for j in fresh:
-            self.tell(people, {self.owners.of_link(j["link"])}, "Captcha wartet", j["hoster"] or "JDownloader")
+            self.tell(people, {captcha.owner_of(j, self.owners)}, j.get("titel") or "Captcha wartet", j["hoster"] or "JDownloader")
 
     def tell(self, people, owners, title, text):
         for u in people:

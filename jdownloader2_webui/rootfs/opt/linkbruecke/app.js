@@ -60,13 +60,13 @@ const ready = whoami();
 let caps = [], capNow = null, capStop = false, capAck = 0;
 const capSeen = new Set(), capDone = new Set();
 addEventListener('message', (e) => { if (e.source === window && e.data?.__jdLinkBruecke === 4) capAck = Date.now(); });
-async function capAct(id, body) { try { toast((await api('/api/captcha', { id, ...body })).meldung); capDone.add(id); capNow = null; $('p-cap').close(); } catch (e) { toast(e.message, true); capNow = null; } capPoll(); }
+async function capAct(id, body) { try { toast((await api('/api/captcha', { id, ...body })).meldung); capDone.add(id); capNow = null; $('p-cap').close(); } catch (e) { toast(e.message, true); } capPoll(); }
 async function capShow(id) {
   capSeen.add(id);
   try {
-    const { captcha } = await api('/api/captcha?id=' + id); capNow = id;
+    const { captcha } = await api('/api/captcha?id=' + id); capNow = id; $('p-cap').querySelector('.pill b').textContent = captcha.titel || 'Captcha lösen';
     showCaptcha($('capbox'), captcha, {
-      send: (antwort) => capAct(id, { aktion: 'loesen', antwort }), skip: () => capAct(id, { aktion: 'ueberspringen' }), surface: $('ui').hidden ? '' : '/jd/',
+      send: (antwort, felder) => capAct(id, { aktion: 'loesen', antwort, felder }), skip: () => capAct(id, { aktion: 'ueberspringen' }), surface: $('ui').hidden ? '' : '/jd/',
       openWidget: async () => { const t = Date.now(); window.postMessage({ __jdLinkBruecke: 3 }, location.origin); await new Promise((r) => setTimeout(r, 1500)); if (capAck < t) toast('Dafür wird die Browser-Erweiterung ab Version 1.2.0 gebraucht.', true); },
     });
     if (!$('p-cap').open) $('p-cap').showModal();
@@ -76,7 +76,7 @@ async function capPoll() {
   if (document.hidden || capStop || !remember('code')) return;
   try { caps = (await api('/api/captcha')).captchas.filter((c) => !capDone.has(c.id)); } catch (e) { if (e.status === 401 || e.status === 429) capStop = true; return; }
   if (capNow && !caps.some((c) => c.id === capNow)) { capNow = null; $('p-cap').close(); }
-  $('capbtn').hidden = !caps.length; $('capbtn').textContent = caps.length === 1 ? 'Captcha wartet' : caps.length + ' Captchas warten';
+  $('capbtn').hidden = !caps.length; $('capbtn').textContent = caps.length > 1 ? caps.length + ' Fragen warten' : caps[0]?.titel || 'Captcha wartet';
   const fresh = caps.find((c) => !capSeen.has(c.id));
   if (fresh && !document.querySelector('dialog[open]')) capShow(fresh.id);
 }

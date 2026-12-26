@@ -3,7 +3,7 @@
 Die Auftragsnummer bleibt in JDownloader am Link, auch nach dem Verschieben in die Downloads und nach
 einem Neustart. Links ohne bekannten Auftrag (Oberflaeche, Click'n'Load ohne Code) gehoeren den Administratoren.
 """
-import json, os, threading, time
+import collections, json, os, threading, time
 from pathlib import Path
 
 from benutzer import write
@@ -16,6 +16,7 @@ AREAS = ("linkgrabberv2", "downloadsV2")
 class Owners:
     def __init__(self, users):
         self.users, self.lock, self.jobs = users, threading.RLock(), {}
+        self.sent = collections.deque(maxlen=300)  # zuletzt geschickte Adressen, fuer Rueckfragen beim Einlesen
         try:
             self.jobs = {k: v for k, v in json.loads(FILE.read_text()).items() if isinstance(v, list) and len(v) == 2}
         except FileNotFoundError:
@@ -23,10 +24,11 @@ class Owners:
         except (OSError, ValueError, AttributeError):
             print("Link-Bruecke: Zuordnung der Pakete zu Benutzern war nicht lesbar.", flush=True)
 
-    def add(self, job, me):
+    def add(self, job, me, links=()):
         if not me.id:
             return
         with self.lock:
+            self.sent.appendleft((me.id, frozenset(links or ())))
             self.jobs[str(job)] = [me.id, int(time.time())]
             old = [j for j, (_, t) in self.jobs.items() if t < time.time() - 86400]
             if len(old) > 200:
@@ -90,6 +92,18 @@ class Owners:
                 if l.get("uuid") == link_id:
                     return self.owner(l)
         return ""
+
+    def of_package(self, package):
+        for area in AREAS:
+            for l in call(f"/{area}/queryLinks", QUERY) or []:
+                if l.get("packageUUID") == package:
+                    return self.owner(l)
+        return ""
+
+    def of_address(self, url):
+        with self.lock:
+            hit = next((uid for uid, links in self.sent if url and url in links), "")
+        return hit if hit in self.users.all else ""
 
 
 QUERY = {"jobUUID": True, "maxResults": -1, "startAt": 0}

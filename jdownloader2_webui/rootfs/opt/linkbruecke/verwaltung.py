@@ -5,6 +5,7 @@ hinzufuegen darf jeder Benutzer; ansehen und loeschen koennen es nur Administrat
 """
 import re, time
 
+import fragen
 import hintergrund
 from waechter import WatchError, call, clean_folder
 
@@ -38,6 +39,9 @@ def _password_list():
     if found is None:
         raise WatchError("Die Passwortliste ist gerade nicht verfügbar. Ist das Entpacken in JDownloader eingeschaltet?")
     return [p for p in found if isinstance(p, str)]
+
+
+fragen.passwords = _password_list
 
 
 def settings():

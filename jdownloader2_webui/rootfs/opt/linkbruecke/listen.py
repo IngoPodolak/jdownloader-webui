@@ -141,7 +141,7 @@ def add(data, links, owners, me):
     job = answer.get("id") if isinstance(answer, dict) else None
     if not job:
         raise WatchError("JDownloader hat die Links nicht angenommen.")
-    owners.add(job, me)
+    owners.add(job, me, links)
     if text("ordner"):
         ordner.used(me, folder)
     return done

@@ -1,5 +1,10 @@
 # Änderungen
 
+## 26.09.1-19
+
+- **Rückfragen von JDownloader** erscheinen wie Captchas auf der Webseite und mit der Erweiterung 1.4.0 als Fenster: Passwort für Links und Archive, Zugangsdaten, „Datei existiert schon“ und Ja/Nein-Fragen.
+- Passwort für Links: Zuerst werden bis zu zwei Passwörter aus der gemeinsamen Liste probiert, danach wird gefragt. Eine Eingabe lässt sich gleich in die Liste aufnehmen.
+
 ## 26.09.1-18
 
 - Übersprungene Pakete und Dateien werden wieder als übersprungen angezeigt.

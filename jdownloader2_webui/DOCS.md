@@ -63,6 +63,15 @@ JDownloader selbst kennt nur eine Liste; die App merkt sich je Link, wer ihn hin
 Die Trennung gilt für die Webseite und die Erweiterung. Accounts, Tempo und Einstellungen sind gemeinsam,
 und wer die Ordner anders erreicht (z. B. über Samba), sieht dort alle Dateien.
 
+## Captchas und Rückfragen
+
+Wartet JDownloader auf ein Captcha, ein Passwort oder eine andere Antwort, erscheint die Frage auf der
+Webseite und mit der Erweiterung als Fenster. Jeder Benutzer sieht die Fragen zu seinen Links, alles
+Übrige sehen die Administratoren.
+
+Bei passwortgeschützten Links werden vorher die zwei neuesten Passwörter aus der gemeinsamen Liste
+probiert. Mehr nicht, weil viele Anbieter nach wenigen Fehlversuchen abbrechen.
+
 ## Link-Wächter
 
 `http://<ip-von-home-assistant>:9667/waechter` prüft Ordner- und Sammellinks regelmäßig

@@ -1,6 +1,7 @@
 """Captchas aus JDownloader anzeigen und die Antwort des Nutzers zurueckgeben. Geloest wird immer von Hand."""
 import json, re
 
+import fragen
 from waechter import Unreachable, WatchError, call
 
 IMAGE = re.compile(r"^(?:data:)?(image/(?:png|gif|jpe?g|webp|bmp));base64,([A-Za-z0-9+/=\s]+)$")
@@ -31,27 +32,40 @@ def _jobs():
     return out
 
 
+def pending():
+    """Alles, worauf JDownloader gerade wartet: Rueckfragen und Captchas."""
+    return fragen.jobs() + _jobs()
+
+
+def owner_of(job, owners):
+    return fragen.owner(job, owners) if job["art"] == "frage" else owners.of_link(job["link"])
+
+
 def _visible(owners, me, everything):
     """Captchas zu eigenen Links; Administratoren sehen auch die ohne bekannten Besitzer."""
-    jobs = _jobs()
+    jobs = pending()
     if not (me.admin and (everything or not me.id)):
-        jobs = [j for j in jobs if (who := owners.of_link(j["link"])) == me.id or me.admin and not who]
-    return [{k: v for k, v in j.items() if k != "link"} for j in jobs]
+        jobs = [j for j in jobs if (who := owner_of(j, owners)) == me.id or me.admin and not who]
+    return jobs
 
 
 def listing(owners, me, everything):
-    return {"ok": True, "captchas": _visible(owners, me, everything)}
+    return {"ok": True, "captchas": [{k: j.get(k) for k in ("id", "hoster", "art", "hinweis", "rest", "titel")}
+                                     for j in _visible(owners, me, everything)]}
 
 
 def _find(cid, owners, me):
     for j in _visible(owners, me, me.admin):
         if j["id"] == cid:
             return j
-    raise WatchError("Dieses Captcha ist schon erledigt oder abgelaufen.")
+    raise WatchError("Das ist schon erledigt oder abgelaufen.")
 
 
 def detail(cid, owners, me):
     job = _find(cid, owners, me)
+    if job["art"] == "frage":
+        return {"ok": True, "captcha": fragen.public(job, me)}
+    job = {k: v for k, v in job.items() if k != "link"}
     try:
         call("/captcha/keepAlive", int(cid), timeout=10)
     except (WatchError, Unreachable):
@@ -80,6 +94,8 @@ def detail(cid, owners, me):
 
 def act(data, owners, me):
     cid = str(data.get("id") or "")
+    if cid[:1] == "d" and cid[1:].isdigit():
+        return fragen.answer(_find(cid, owners, me), data)
     if not cid.isdigit():
         raise WatchError("Ungültige Anfrage.")
     art = _find(cid, owners, me)["art"]
