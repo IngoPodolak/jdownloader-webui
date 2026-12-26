@@ -1,5 +1,9 @@
 # Änderungen
 
+## 26.09.1-10
+
+- Downloadliste und Linksammler fassen geteilte Archive (.part1.rar, .r00, .7z.001, .z01 …) zu einem Eintrag zusammen und zeigen fehlende Teile an.
+
 ## 26.09.1-9
 
 - Neu: Downloadliste und Linksammler direkt in der Weboberfläche, nach Paketen gruppiert, mit Auswahl einzelner Dateien, Zielordner und Priorität je Paket.

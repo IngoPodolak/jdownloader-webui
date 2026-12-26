@@ -270,7 +270,7 @@ class Handler(BaseHTTPRequestHandler):
         if path in ("/", "/senden", "/waechter", "/listen"):
             page = "index.html" if path == "/" else path[1:] + ".html"
             return self.send(200, (HERE / page).read_bytes(), "text/html; charset=utf-8")
-        if path in ("/design.css", "/design.js", "/app.js"):
+        if path in ("/design.css", "/design.js", "/app.js", "/teile.js"):
             kind = "text/css" if path.endswith("css") else "text/javascript"
             return self.send(200, (HERE / path[1:]).read_bytes(), kind + "; charset=utf-8")
         if path == "/erweiterung.zip":

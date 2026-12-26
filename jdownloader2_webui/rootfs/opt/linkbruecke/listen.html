@@ -10,7 +10,7 @@
 <dialog id="p-pack" data-t="Paket" data-i="list"><label class="f"><span>Name</span><input type="text" id="e-name" maxlength="200"></label><label class="f"><span>Zielordner</span><input type="text" id="e-dir"></label><label class="f"><span>Priorität</span><select id="e-prio"><option value="HIGHEST">Höchste</option><option value="HIGHER">Sehr hoch</option><option value="HIGH">Hoch</option><option value="DEFAULT">Normal</option><option value="LOW">Niedrig</option><option value="LOWER">Sehr niedrig</option><option value="LOWEST">Niedrigste</option></select></label><button class="cta" id="e-save">Speichern</button></dialog>
 <dialog id="p-set" data-t="Einstellungen" data-i="cog"><label class="f"><span>Gleichzeitige Downloads</span><input type="number" id="s-many" min="1" max="20"></label><label class="f"><span>Davon höchstens je Anbieter</span><input type="number" id="s-host" min="1" max="20"></label><label class="f c"><input type="checkbox" id="s-on"><span>Tempo begrenzen</span></label><label class="f"><span>Höchstens MB/s</span><input type="number" id="s-lim" min="0.1" max="2000" step="0.1"></label><button class="cta" id="s-save">Speichern</button></dialog>
 <dialog id="p-ask" data-t="Bitte bestätigen" data-i="off"><p id="a-text"></p><button class="cta" id="a-yes" style="background:#c0392f;color:#fff"></button></dialog>
-<script src="/app.js"></script>
+<script src="/app.js"></script><script src="/teile.js"></script>
 <script>
 const FILTER = { downloads: [['alle', 'Alle', () => true], ['aktiv', 'Lädt', (p) => p.laeuft], ['offen', 'Offen', (p) => !p.fertig], ['fertig', 'Fertig', (p) => p.fertig]], sammler: [['alle', 'Alle', () => true]] };
 let art, data = [], filter = 'alle', seq = 0;
@@ -53,14 +53,28 @@ const state = (x) => x.fertig ? ['ok', 'check'] : !x.an ? ['', 'pause'] : x.laeu
 const about = (x) => art === 'sammler' ? size(x.gesamt) : x.fertig ? 'fertig · ' + size(x.gesamt) : [x.gesamt ? Math.floor(x.geladen / x.gesamt * 100) + ' %' : '', size(x.gesamt), !x.an ? 'übersprungen' : x.laeuft && x.tempo ? size(x.tempo) + '/s · noch ' + span((x.gesamt - x.geladen) / x.tempo) : x.status || 'wartet'].filter(Boolean).join(' · ');
 function mark(btn, x, on) { const [c, i] = on ? ['sel', 'check'] : state(x), k = c + i; if (btn.dataset.k !== k) { btn.dataset.k = k; btn.className = 'ic ' + c; btn.replaceChildren(icon(i)); } btn.setAttribute('aria-pressed', on); }
 
+// Dateien an- oder abwählen; aus einem ganz gewählten Paket wird dabei eine Einzelauswahl
+function toggle(files, p, on) {
+  if (pick.pakete.delete(p.id)) for (const f of open.get(p.id) || []) pick.dateien.set(f.id, p.id);
+  for (const f of files) if (on) pick.dateien.delete(f.id); else pick.dateien.set(f.id, p.id);
+  draw(); bar();
+}
+const parts = new Set(); // aufgeklappte Archive
+function groupRow(g, p) {
+  const F = g.dateien, id = p.id + '/' + g.key, isOpen = parts.has(id), picked = F.filter((f) => pick.pakete.has(p.id) || pick.dateien.has(f.id)).length, on = picked === F.length;
+  const sum = (k) => F.reduce((s, f) => s + f[k], 0), off = F.filter((f) => f.online === 'OFFLINE').length;
+  const x = { gesamt: sum('gesamt'), geladen: sum('geladen'), tempo: sum('tempo'), fertig: F.every((f) => f.fertig), an: F.some((f) => f.an), laeuft: F.some((f) => f.laeuft), online: off ? 'OFFLINE' : F.every((f) => f.online === 'ONLINE') ? 'ONLINE' : '', status: '' };
+  const b = el('button', 'ic'); mark(b, x, on); b.setAttribute('aria-label', g.name + ' mit allen Teilen auswählen'); b.onclick = () => toggle(F, p, on);
+  const miss = g.fehlt.length ? (g.fehlt.length === 1 ? 'Teil ' + g.fehlt[0] + ' fehlt' : g.fehlt.length + ' Teile fehlen') : '';
+  const t = el('button', 't', el('b', '', g.name), el('small', '', [F.length + ' Teile', about(x), miss, off ? off + ' offline' : '', picked && !on ? picked + ' gewählt' : ''].filter(Boolean).join(' · ')));
+  t.title = g.name; t.setAttribute('aria-expanded', isOpen); t.onclick = () => { if (!parts.delete(id)) parts.add(id); draw(); };
+  const row = el('div', 'file', b, t, el('span', 'arrow' + (isOpen ? ' up' : ''), icon('down')));
+  return isOpen ? [row, el('div', 'files', ...F.map((f) => fileRow(f, p)))] : [row];
+}
 function fileRow(f, p) {
   const b = el('button', 'ic'), on = pick.pakete.has(p.id) || pick.dateien.has(f.id); mark(b, f, on);
   b.setAttribute('aria-label', f.name + ' auswählen');
-  b.onclick = () => {
-    if (pick.pakete.delete(p.id)) for (const g of open.get(p.id) || []) if (g.id !== f.id) pick.dateien.set(g.id, p.id); else pick.dateien.delete(g.id);
-    else if (!pick.dateien.delete(f.id)) pick.dateien.set(f.id, p.id);
-    draw(); bar();
-  };
+  b.onclick = () => toggle([f], p, on);
   const t = el('span', 't', el('b', '', f.name), el('small', '', [about(f), f.online === 'OFFLINE' ? 'offline' : '', f.hoster].filter(Boolean).join(' · '))); t.title = f.name;
   return el('div', 'file', b, t);
 }
@@ -78,7 +92,7 @@ function packRow(p) {
   n.fill.style.width = p.fertig || !p.gesamt ? '0' : Math.min(100, p.geladen / p.gesamt * 100) + '%';
   n.name.textContent = n.t.title = p.name; n.sub.textContent = [p.dateien + (p.dateien === 1 ? ' Datei' : ' Dateien'), about(p), p.offline ? p.offline + ' offline' : '', p.hoster.join(', ')].filter(Boolean).join(' · ');
   const isOpen = open.has(p.id), files = open.get(p.id); n.el.classList.toggle('open', isOpen); n.t.setAttribute('aria-expanded', isOpen); n.files.hidden = !isOpen;
-  if (isOpen) n.files.replaceChildren(...(files ? files.map((f) => fileRow(f, p)) : [el('p', 'mu', 'Lade Dateien …')]));
+  if (isOpen) n.files.replaceChildren(...(files ? groupParts(files).flatMap((r) => r.datei ? [fileRow(r.datei, p)] : groupRow(r, p)) : [el('p', 'mu', 'Lade Dateien …')]));
   return n.el;
 }
 function draw() {
@@ -114,7 +128,7 @@ async function load(force) {
   finally { if (my === seq) busy = false; }
 }
 function show() {
-  art = location.hash === '#sammler' ? 'sammler' : 'downloads'; filter = 'alle'; data = []; open.clear(); nodes.clear(); clear();
+  art = location.hash === '#sammler' ? 'sammler' : 'downloads'; filter = 'alle'; data = []; open.clear(); parts.clear(); nodes.clear(); clear();
   $('title').textContent = document.title = art === 'sammler' ? 'Linksammler' : 'Downloads'; $('cap').hidden = true; $('list').replaceChildren(); tabs(); load(true);
 }
 $('q').oninput = draw;
