@@ -34,3 +34,25 @@ function groupParts(files) {
 
 // Punkte als Worttrenner durch Leerzeichen ersetzen; Zahlen wie 5.1 bleiben
 const spaced = (name) => /\s/.test(name.trim()) || (name.match(/\./g) || []).length < 2 ? name : name.replace(/\./g, (dot, i) => /(^|\D)\d$/.test(name.slice(0, i)) && /^\d(?![\dA-Za-z])/.test(name.slice(i + 1)) ? dot : ' ').replace(/\s+/g, ' ').trim();
+
+// Ordnername aus einem Paketnamen: „Filmtitel (Jahr)“ oder „Serientitel (Staffel 1)“, sonst leer.
+// Die Staffel steht oft nur in den Dateinamen (S01E05), deshalb werden sie mit angesehen.
+const TECH = /^(\d{3,4}[pi]|[48]k|uhd|fhd|hdtv(rip)?|sdr|hdr(10)?(\+|plus)?|dv|dovi|blu-?ray|bdrip|brrip|bdremux|remux|web(-?(dl|rip|hd))?|dvd(rip|\d)?|[xh]-?26[45]|hevc|avc|av1|xvid|divx|dts(-?(hd|x|ma))?|truehd|atmos|e?ac3d?|ddp?\d?|aac|flac|l?pcm|dl|ml|remastered|uncut|unrated|extended|repack|proper|internal|10bit)$/i;
+const SPOKEN = /^(german|deutsch|english|multi|dual|dubbed|subbed|synced|complete|komplett)$/i;
+const SEASON = /(?:^|[^a-z0-9])(?:s(\d{1,2})(?:[ ._-]*e\d{1,4})*(?:[ ._]*-[ ._]*s?(\d{1,2})(?![\dp]))?|(?:staffel|season)[ ._-]*(\d{1,2})|(\d{1,2})x\d{2,3})(?![a-z0-9])/i;
+const seasonOf = (name) => { const m = name.match(SEASON); return m && { at: m.index, von: +(m[1] ?? m[3] ?? m[4]), bis: +(m[2] ?? m[1] ?? m[3] ?? m[4]) }; };
+function folderTitle(name, files = []) {
+  const own = seasonOf(name), found = own ? [own] : files.map(seasonOf).filter(Boolean);
+  const words = (own ? name.slice(0, own.at) : name).replace(/[()[\]{}]/g, ' ').split(/[\s._]+/).filter((w) => w && w !== '-');
+  const year = (w) => /^(19|20)\d{2}$/.test(w), tech = words.findIndex((w, i) => i && TECH.test(w)), head = tech < 0 ? words : words.slice(0, tech);
+  // Das letzte Jahr vor den technischen Angaben zählt, das erste Wort kann selbst der Titel sein („2012“, „1984“)
+  let cut = head.findLastIndex((w, i) => i && year(w)), when = cut > 0 ? head[cut] : '';
+  if (!when) { when = (tech < 0 ? [] : words.slice(tech)).find(year) || ''; cut = head.findIndex((w, i) => i && SPOKEN.test(w)); }
+  const title = (cut > 0 ? head.slice(0, cut) : head).join(' ').replace(/[\s-]+$/, '');
+  if (!title) return '';
+  if (found.length) {
+    const a = Math.min(...found.map((f) => f.von)), b = Math.max(...found.map((f) => f.bis));
+    return `${title} (Staffel ${a}${b > a ? '-' + b : ''})`;
+  }
+  return when ? `${title} (${when})` : tech > 0 ? title : '';
+}

@@ -1,5 +1,9 @@
 # Änderungen
 
+## 26.09.1-26
+
+- Unterordner-Vorschlag aus dem Paketnamen: „Filmtitel (Jahr)“ oder „Serientitel (Staffel 1)“. Die Staffel wird auch aus den Dateinamen gelesen. Der ganze Paketname bleibt als zweite Wahl.
+
 ## 26.09.1-25
 
 - Unterordner aus dem Paketnamen: Punkte zwischen den Wörtern werden zu Leerzeichen.
