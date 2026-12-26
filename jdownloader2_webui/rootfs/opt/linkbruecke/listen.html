@@ -7,7 +7,9 @@
 <div class="tabs" id="tabs"></div><div class="col" id="list"></div></div></div>
 <div id="bar" hidden><b id="cnt"></b></div>
 <dialog id="p-add" data-t="Links einfügen" data-i="plus"><textarea id="links" aria-label="Links" placeholder="https://… (eine Adresse pro Zeile)"></textarea><button class="cta" id="send">Senden</button></dialog>
-<dialog id="p-pack" data-t="Paket" data-i="list"><label class="f"><span>Name</span><input type="text" id="e-name" maxlength="200"></label><label class="f"><span>Zielordner</span><input type="text" id="e-dir"></label><label class="f"><span>Priorität</span><select id="e-prio"><option value="HIGHEST">Höchste</option><option value="HIGHER">Sehr hoch</option><option value="HIGH">Hoch</option><option value="DEFAULT">Normal</option><option value="LOW">Niedrig</option><option value="LOWER">Sehr niedrig</option><option value="LOWEST">Niedrigste</option></select></label><button class="cta" id="e-save">Speichern</button></dialog>
+<dialog id="p-pack" data-t="Paket" data-i="list"><label class="f"><span>Name</span><input type="text" id="e-name" maxlength="200"></label><div class="f"><span>Zielordner</span><div class="tabs" id="d-fav" aria-label="Favoriten"></div><div class="dir"><input type="text" id="e-dir" aria-label="Zielordner" autocomplete="off" spellcheck="false"><button type="button" class="ic s" id="d-star"></button></div>
+<details id="d-old"><summary>Zuletzt benutzt</summary><div id="d-rec"></div></details></div>
+<div class="f"><span>Unterordner (optional)</span><input type="text" id="e-sub" aria-label="Unterordner" autocomplete="off" spellcheck="false" placeholder="neu oder vorhanden"><div class="tabs" id="d-sub" style="margin-top:8px"></div><p class="mu" id="d-goal"></p></div><label class="f"><span>Priorität</span><select id="e-prio"><option value="HIGHEST">Höchste</option><option value="HIGHER">Sehr hoch</option><option value="HIGH">Hoch</option><option value="DEFAULT">Normal</option><option value="LOW">Niedrig</option><option value="LOWER">Sehr niedrig</option><option value="LOWEST">Niedrigste</option></select></label><button class="cta" id="e-save">Speichern</button></dialog>
 <dialog id="p-set" data-t="Einstellungen" data-i="cog"><label class="f"><span>Gleichzeitige Downloads</span><input type="number" id="s-many" min="1" max="20"></label><label class="f"><span>Davon höchstens je Anbieter</span><input type="number" id="s-host" min="1" max="20"></label><label class="f c"><input type="checkbox" id="s-on"><span>Tempo begrenzen</span></label><label class="f"><span>Höchstens MB/s</span><input type="number" id="s-lim" min="0.1" max="2000" step="0.1"></label><button class="cta" id="s-save">Speichern</button></dialog>
 <dialog id="p-ask" data-t="Bitte bestätigen" data-i="off"><p id="a-text"></p><button class="cta" id="a-yes" style="background:#c0392f;color:#fff"></button></dialog>
 <script src="/app.js"></script><script src="/teile.js"></script>
@@ -34,14 +36,44 @@ function bar() {
   b.push(chip('Entfernen', () => ask('Die Auswahl aus der Liste entfernen? Fertig geladene Dateien bleiben auf der Platte.', 'Entfernen', () => post('entfernen')), 'bad'), chip('Abwählen', () => { clear(); draw(); }));
   $('bar').replaceChildren($('cnt'), ...b);
 }
+// Zielordner wählen: Favoriten, zuletzt benutzte, vorhandene und neue Unterordner
+let folders = { favoriten: [], zuletzt: [] }, packName = '', subs = [], subSeq = 0, subTimer;
+const tidy = (p) => p.trim().replace(/\/{2,}/g, '/').replace(/(.)\/+$/, '$1');
+const cleanSub = (s) => s.split('/').map((x) => x.replace(/[\\:*?"<>|\x00-\x1f]+/g, '_').trim()).filter((x) => x && x !== '.' && x !== '..').join('/');
+const goal = () => { const s = cleanSub($('e-sub').value); return tidy($('e-dir').value) + (s ? '/' + s : ''); };
+function short(p, all) { const a = p.split('/').filter(Boolean), last = a.at(-1) || p; return all.some((o) => o !== p && o.split('/').at(-1) === last) ? a.slice(-2).join('/') : last; }
+function setDir(p) { $('e-dir').value = p; $('e-sub').value = ''; drawDirs(); loadSubs(); }
+function drawDirs() {
+  const base = tidy($('e-dir').value), fav = folders.favoriten, on = fav.includes(base);
+  $('d-fav').hidden = !fav.length;
+  $('d-fav').replaceChildren(...fav.map((p) => { const b = chip(short(p, fav), () => setDir(p)); b.title = p; b.setAttribute('aria-pressed', p === base); return b; }));
+  $('d-star').className = 'ic s' + (on ? ' fav' : ''); $('d-star').replaceChildren(icon('star')); $('d-star').setAttribute('aria-label', on ? 'Aus den Favoriten entfernen' : 'Als Favorit merken'); $('d-star').setAttribute('aria-pressed', on);
+  $('d-old').hidden = !folders.zuletzt.length;
+  $('d-rec').replaceChildren(...folders.zuletzt.map((p) => { const b = el('button', 'old', p); b.type = 'button'; b.setAttribute('aria-pressed', p === base); b.onclick = () => { setDir(p); $('d-old').open = false; }; return b; }));
+  const typed = $('e-sub').value.trim().toLowerCase(), hits = subs.filter((s) => !typed || s.toLowerCase().includes(typed)).slice(0, 40);
+  const list = hits.map((s) => { const b = chip(s, () => { $('e-sub').value = s; drawDirs(); }); b.setAttribute('aria-pressed', $('e-sub').value === s); return b; });
+  if (packName) { const b = chip('Paketname', () => { $('e-sub').value = cleanSub(packName.replace(/\//g, '_')); drawDirs(); }); b.title = packName; b.setAttribute('aria-pressed', $('e-sub').value === cleanSub(packName.replace(/\//g, '_'))); list.unshift(b); }
+  $('d-sub').hidden = !list.length; $('d-sub').replaceChildren(...list);
+  $('d-goal').textContent = 'Lädt nach: ' + goal();
+}
+async function loadSubs() {
+  const my = ++subSeq, base = tidy($('e-dir').value); subs = [];
+  if (!base) return drawDirs();
+  try { const j = await api('/api/ordner?pfad=' + encodeURIComponent(base)); if (my === subSeq) subs = j.ordner; } catch { /* Ordner noch nicht erlaubt oder unvollständig getippt */ }
+  if (my === subSeq) drawDirs();
+}
+async function loadDirs() { try { folders = await api('/api/ordner'); } catch (e) { fail(e); } drawDirs(); }
+$('e-dir').oninput = () => { drawDirs(); clearTimeout(subTimer); subTimer = setTimeout(loadSubs, 500); };
+$('e-sub').oninput = drawDirs;
+$('d-star').onclick = async () => { const p = tidy($('e-dir').value); try { toast((await api('/api/ordner', { pfad: p, an: !folders.favoriten.includes(p) })).meldung); } catch (e) { fail(e); } loadDirs(); };
 function edit(ids) {
   const one = ids.length === 1 && data.find((p) => p.id === ids[0]), first = data.find((p) => p.id === ids[0]);
-  $('e-name').parentElement.hidden = !one; $('e-name').value = one ? one.name : ''; $('e-dir').value = first.ordner; $('e-prio').value = first.prio;
+  $('e-name').parentElement.hidden = !one; $('e-name').value = one ? one.name : ''; packName = one ? one.name : ''; $('e-dir').value = tidy(first.ordner); $('e-sub').value = ''; subs = []; $('d-old').open = false; drawDirs(); loadDirs(); loadSubs(); $('e-prio').value = first.prio;
   $('e-save').onclick = async () => {
     const send = async (aktion, wert) => api('/api/liste', { art, aktion, wert, pakete: ids });
     try {
       if (one && $('e-name').value.trim() !== one.name) await send('name', $('e-name').value);
-      if ($('e-dir').value.trim() !== first.ordner || ids.length > 1) await send('ordner', $('e-dir').value);
+      if (goal() !== tidy(first.ordner) || ids.length > 1) await send('ordner', goal());
       if ($('e-prio').value !== first.prio || ids.length > 1) await send('prio', $('e-prio').value);
       $('p-pack').close(); toast('Gespeichert.'); clear();
     } catch (e) { fail(e); }

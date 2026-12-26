@@ -52,3 +52,5 @@ code,pre{background:var(--ib);border-radius:9px;padding:2px 7px;font-size:.88em;
 @media(prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
 body:has(#bar:not([hidden])) #toast{bottom:calc(186px + env(safe-area-inset-bottom))}
 body:has(#bar:not([hidden])) .wrap{padding-bottom:calc(210px + env(safe-area-inset-bottom))}
+.dir{display:flex;gap:9px;align-items:center;margin:8px 0}.dir input{flex:1;min-width:0}.ic.fav{background:#e0a21e;color:#fff}.ic.fav svg{fill:currentColor}dialog .chip{background:var(--ib);padding:9px 15px;flex:none}dialog .chip[aria-pressed=true],dialog .chip.go{background:var(--ac)}
+#d-old summary{cursor:pointer;color:var(--mu);padding:5px 4px}.old{display:block;width:100%;text-align:left;border:0;border-radius:18px;background:var(--ib);padding:11px 15px;margin-top:7px;cursor:pointer;overflow-wrap:anywhere;font-size:14.5px}.old[aria-pressed=true]{background:var(--ac);color:var(--on)}#d-goal{margin:9px 4px 0;font-size:14px;overflow-wrap:anywhere}

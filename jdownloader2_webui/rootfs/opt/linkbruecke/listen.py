@@ -1,4 +1,5 @@
 """Downloadliste, Linksammler und wichtigste Einstellungen fuer die Weboberflaeche."""
+import ordner
 from waechter import Unreachable, WatchError, call, clean_folder
 
 AREAS = {"downloads": "downloadsV2", "sammler": "linkgrabberv2"}
@@ -112,7 +113,9 @@ def act(data):
     if action == "ordner" and pkgs and not links:
         if not isinstance(value, str) or not value.strip():
             raise WatchError("Bitte einen Ordner eintragen.")
-        call(f"/{area}/setDownloadDirectory", clean_folder(value, ""), pkgs)
+        folder = clean_folder(value, "")
+        call(f"/{area}/setDownloadDirectory", folder, pkgs)
+        ordner.used(folder)
         return "Zielordner geändert."
     raise WatchError("Ungültige Anfrage.")
 

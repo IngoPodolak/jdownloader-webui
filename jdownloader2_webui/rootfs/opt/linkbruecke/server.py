@@ -15,6 +15,7 @@ from urllib.parse import parse_qs, urlencode, urlsplit
 
 import anmeldung
 import listen
+import ordner
 import uebersicht
 import waechter
 
@@ -286,11 +287,13 @@ class Handler(BaseHTTPRequestHandler):
                 return self.send(400, {"ok": False})
             proof = hmac.new(self.server.code.encode(), b"ping:" + nonce.encode(), hashlib.sha256).hexdigest()
             return self.send(200, {"ok": True, "beweis": proof})
-        if path in ("/api/liste", "/api/dateien", "/api/einstellungen"):
+        if path in ("/api/liste", "/api/dateien", "/api/einstellungen", "/api/ordner"):
             if not self.authorized():
                 return
             q = parse_qs(urlsplit(self.path).query)
             art = q.get("art", [""])[0]
+            if path == "/api/ordner":
+                return self.watch(lambda w: ordner.children(q["pfad"][0]) if q.get("pfad") else ordner.listing())
             if path == "/api/liste":
                 return self.watch(lambda w: listen.packages(art))
             if path == "/api/dateien":
@@ -328,7 +331,7 @@ class Handler(BaseHTTPRequestHandler):
             return self.native("POST")
         if path.startswith("/jd/"):
             return self.surface()
-        if path not in ("/api/add", "/api/cnl", "/api/waechter", "/api/uebersicht", "/api/liste", "/api/einstellungen"):
+        if path not in ("/api/add", "/api/cnl", "/api/waechter", "/api/uebersicht", "/api/liste", "/api/einstellungen", "/api/ordner"):
             self.close_connection = True
             return self.send(404, {"ok": False, "meldung": "Nicht gefunden."})
         if not self.authorized():
@@ -339,8 +342,8 @@ class Handler(BaseHTTPRequestHandler):
             assert isinstance(data, dict)
         except (ValueError, AssertionError):
             return self.send(400, {"ok": False, "meldung": "Ungültige Anfrage."})
-        if path in ("/api/liste", "/api/einstellungen"):
-            action = listen.act if path == "/api/liste" else listen.save_settings
+        if path in ("/api/liste", "/api/einstellungen", "/api/ordner"):
+            action = {"/api/liste": listen.act, "/api/ordner": ordner.favorite}.get(path, listen.save_settings)
             return self.watch(lambda w: {"ok": True, "meldung": action(data)})
         if path == "/api/uebersicht":
             return self.watch(lambda w: {"ok": True, "meldung": self.server.overview.act(data)})
