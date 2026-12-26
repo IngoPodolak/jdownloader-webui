@@ -92,7 +92,7 @@ body:has(#bar:not([hidden])) .wrap{padding-bottom:calc(210px + env(safe-area-ins
 :root[data-nine] :is(.card,.pill,.sec,#drop,.chip:not([aria-pressed=true]):not(.go):not(.bad)):not(dialog *,#bar *,.pack.open>.pill,.sec>.pill){background:var(--sheen,none),linear-gradient(var(--L-card) 0 0);box-shadow:var(--rim);text-shadow:var(--ink);-webkit-backdrop-filter:var(--bk);backdrop-filter:var(--ha-lens,var(--bk))}
 :root[data-nine] .card{background:var(--tint,linear-gradient(#0000,#0000)),var(--sheen,linear-gradient(#0000,#0000)),linear-gradient(var(--L-card) 0 0)}
 :root:is([data-nine=none],[data-nine=frosted],[data-nine=frosted_light],[data-nine=oled],[data-nine=mirror]) :is(.card,.pill,.sec,#drop,.chip:not([aria-pressed=true]):not(.go):not(.bad)):not(dialog *,#bar *,.pack.open>.pill,.sec>.pill){background:var(--L-card)}
-:root[data-nine] #drop{border:0}:root[data-nine] .sep::after{background:var(--L-line);height:1px}:root[data-nine=oled] .pill .fill{opacity:.55}
+:root[data-nine] #drop{border:2px dashed color-mix(in srgb,var(--tx) 45%,transparent);box-shadow:none}:root[data-nine] .sep::after{background:var(--L-line);height:1px}:root[data-nine=oled] .pill .fill{opacity:.55}
 :root[data-nine=mirror] .ic:not(.ac,.ok,.wa,.er,.fav,.go,.sel){box-shadow:inset 0 0 0 1px #34363c}
 :root[data-nine] dialog::backdrop{background:var(--veil)}
 :root[data-nine=mirror] .speed{padding:20px 20px 0}

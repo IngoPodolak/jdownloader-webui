@@ -1,5 +1,9 @@
 # Änderungen
 
+## 26.09.1-23
+
+- Das Ablagefeld „Links hierher ziehen“ hat jetzt in jedem Design einen gestrichelten Rand.
+
 ## 26.09.1-22
 
 - Erweiterung 1.5.0: Das Symbol zeigt, ob du verbunden bist, dazu Tempo, laufende Pakete, offene Fragen, freien Platz und Links zur Webseite. Die Einstellungen liegen hinter dem Zahnrad.
