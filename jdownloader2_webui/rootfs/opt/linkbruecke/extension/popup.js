@@ -3,10 +3,11 @@ const sites = (a = []) => {
   $('sites').textContent = a.length ? "Click'n'Load immer erlaubt für: " + a.join(', ') : '';
   $('reset').hidden = !a.length;
 };
-chrome.storage.local.get(['url', 'away', 'code', 'allowed']).then((s) => {
+chrome.storage.local.get(['url', 'away', 'code', 'allowed', 'captchas']).then((s) => {
   $('url').value = s.url ?? 'http://homeassistant.local:9667';
   $('away').value = s.away || '';
   $('code').value = s.code || '';
+  $('caps').checked = s.captchas !== false;
   sites(s.allowed);
 });
 const origin = (raw, scheme) => {
@@ -26,4 +27,5 @@ $('save').onclick = async () => {
   $('msg').textContent = 'Teste …';
   $('msg').textContent = (await chrome.runtime.sendMessage({ type: 'test' })).m;
 };
+$('caps').onchange = () => chrome.storage.local.set({ captchas: $('caps').checked });
 $('reset').onclick = async () => { await chrome.storage.local.remove('allowed'); sites(); };

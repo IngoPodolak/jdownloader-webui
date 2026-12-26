@@ -8,7 +8,7 @@ document.body.insertAdjacentHTML('afterbegin', `<svg hidden><defs>
 <symbol id="i-clock" viewBox="0 0 24 24"><path d="M12 3a9 9 0 1 0 0 18 9 9 0 0 0 0-18zM12 7v5l3 2"/></symbol><symbol id="i-disk" viewBox="0 0 24 24"><path d="M5 6c0-3 14-3 14 0v12c0 3-14 3-14 0zM5 12c0 3 14 3 14 0"/></symbol>
 <symbol id="i-x" viewBox="0 0 24 24"><path d="M6 6l12 12M18 6L6 18"/></symbol><symbol id="i-out" viewBox="0 0 24 24"><path d="M10 4H5v16h5M14 8l4 4-4 4M18 12H9"/></symbol><symbol id="i-pc" viewBox="0 0 24 24"><path d="M4 5h16v11H4zM9 20h6M12 16v4"/></symbol>
 <symbol id="i-home" viewBox="0 0 24 24"><path d="M4 11l8-7 8 7v9H4z"/></symbol><symbol id="i-list" viewBox="0 0 24 24"><path d="M9 6h11M9 12h11M9 18h11M4.5 6h.01M4.5 12h.01M4.5 18h.01"/></symbol><symbol id="i-cog" viewBox="0 0 24 24"><path d="M4 7h10M18 7h2M4 17h2M10 17h10M16 5v4M8 15v4"/></symbol><symbol id="i-more" viewBox="0 0 24 24"><path d="M5 11.5v1M12 11.5v1M19 11.5v1"/></symbol><symbol id="i-trash" viewBox="0 0 24 24"><path d="M5 7h14M10 4h4M7 7l1 13h8l1-13"/></symbol><symbol id="i-down" viewBox="0 0 24 24"><path d="M6 9l6 6 6-6"/></symbol><symbol id="i-star" viewBox="0 0 24 24"><path d="M12 4l2.5 5.2 5.7.8-4.1 4 1 5.7L12 17l-5.1 2.7 1-5.7-4.1-4 5.7-.8z"/></symbol><symbol id="i-find" viewBox="0 0 24 24"><path d="M10.5 4a6.5 6.5 0 1 0 0 13 6.5 6.5 0 0 0 0-13zM15.5 15.5L20 20"/></symbol><symbol id="i-off" viewBox="0 0 24 24"><path d="M12 7v6M12 17h.01M12 3a9 9 0 1 0 0 18 9 9 0 0 0 0-18z"/></symbol></defs></svg>`);
-document.body.insertAdjacentHTML('beforeend', `<dialog id="p-look" data-t="Theme" data-i="look"><div class="col" id="themes"></div></dialog><nav id="dock" aria-label="Seiten"><a class="ic" href="/" data-p="/" aria-label="Startseite"><svg><use href="#i-home"/></svg></a><a class="ic" href="/listen#downloads" data-p="downloads" aria-label="Downloads"><svg><use href="#i-dl"/></svg></a><a class="cta" id="ui" href="/jd/" hidden><svg><use href="#i-open"/></svg>JDownloader</a><a class="ic" href="/listen#sammler" data-p="sammler" aria-label="Linksammler"><svg><use href="#i-link"/></svg></a><button class="ic" data-pop="p-look" aria-label="Theme wählen"><svg><use href="#i-look"/></svg></button></nav>`);
+document.body.insertAdjacentHTML('beforeend', `<button id="capbtn" hidden></button><dialog id="p-cap" data-t="Captcha lösen" data-i="key"><div id="capbox"></div></dialog><dialog id="p-look" data-t="Theme" data-i="look"><div class="col" id="themes"></div></dialog><nav id="dock" aria-label="Seiten"><a class="ic" href="/" data-p="/" aria-label="Startseite"><svg><use href="#i-home"/></svg></a><a class="ic" href="/listen#downloads" data-p="downloads" aria-label="Downloads"><svg><use href="#i-dl"/></svg></a><a class="cta" id="ui" href="/jd/" hidden><svg><use href="#i-open"/></svg>JDownloader</a><a class="ic" href="/listen#sammler" data-p="sammler" aria-label="Linksammler"><svg><use href="#i-link"/></svg></a><button class="ic" data-pop="p-look" aria-label="Theme wählen"><svg><use href="#i-look"/></svg></button></nav>`);
 if (!document.getElementById('toast')) document.body.insertAdjacentHTML('beforeend', '<div id="toast" role="status" hidden></div>');
 const $ = (i) => document.getElementById(i), NS = 'http://www.w3.org/2000/svg';
 const icon = (n) => { const s = document.createElementNS(NS, 'svg'), u = document.createElementNS(NS, 'use'); u.setAttribute('href', '#i-' + n); s.append(u); return s; };
@@ -43,3 +43,31 @@ const markDock = () => { const here = location.pathname === '/listen' ? location
 markDock(); addEventListener('hashchange', markDock);
 // Nach der Anmeldung mit Home Assistant ist der Code automatisch da
 const ready = fetch('/api/ich').then((r) => r.json()).then((j) => { if (j.angemeldet) { remember('code', j.code); $('ui').hidden = false; } return j; }).catch(() => ({}));
+
+// Captchas: neue öffnen sich von selbst, solange kein anderes Pop-up offen ist
+let caps = [], capNow = null, capStop = false, capAck = 0;
+const capSeen = new Set(), capDone = new Set();
+addEventListener('message', (e) => { if (e.source === window && e.data?.__jdLinkBruecke === 4) capAck = Date.now(); });
+async function capAct(id, body) { try { toast((await api('/api/captcha', { id, ...body })).meldung); capDone.add(id); capNow = null; $('p-cap').close(); } catch (e) { toast(e.message, true); capNow = null; } capPoll(); }
+async function capShow(id) {
+  capSeen.add(id);
+  try {
+    const { captcha } = await api('/api/captcha?id=' + id); capNow = id;
+    showCaptcha($('capbox'), captcha, {
+      send: (antwort) => capAct(id, { aktion: 'loesen', antwort }), skip: () => capAct(id, { aktion: 'ueberspringen' }), surface: $('ui').hidden ? '' : '/jd/',
+      openWidget: async () => { const t = Date.now(); window.postMessage({ __jdLinkBruecke: 3 }, location.origin); await new Promise((r) => setTimeout(r, 1500)); if (capAck < t) toast('Dafür wird die Browser-Erweiterung ab Version 1.2.0 gebraucht.', true); },
+    });
+    if (!$('p-cap').open) $('p-cap').showModal();
+  } catch (e) { toast(e.message, true); }
+}
+async function capPoll() {
+  if (document.hidden || capStop || !remember('code')) return;
+  try { caps = (await api('/api/captcha')).captchas.filter((c) => !capDone.has(c.id)); } catch (e) { if (e.status === 401 || e.status === 429) capStop = true; return; }
+  if (capNow && !caps.some((c) => c.id === capNow)) { capNow = null; $('p-cap').close(); }
+  $('capbtn').hidden = !caps.length; $('capbtn').textContent = caps.length === 1 ? 'Captcha wartet' : caps.length + ' Captchas warten';
+  const fresh = caps.find((c) => !capSeen.has(c.id));
+  if (fresh && !document.querySelector('dialog[open]')) capShow(fresh.id);
+}
+$('capbtn').onclick = () => caps[0] && capShow(caps[0].id);
+ready.then(() => { capPoll(); setInterval(capPoll, 4000); });
+document.addEventListener('visibilitychange', capPoll);

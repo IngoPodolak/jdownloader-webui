@@ -1,5 +1,9 @@
 # Änderungen
 
+## 26.09.1-13
+
+- Captchas lassen sich direkt auf der Webseite lösen. Die Erweiterung 1.2.0 meldet sie als eigenes Fenster und kann auch reCAPTCHA und hCaptcha anzeigen.
+
 ## 26.09.1-12
 
 - „Zuletzt benutzt“ zeigt nur noch Ordner, die sich auch auswählen lassen.

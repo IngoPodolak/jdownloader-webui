@@ -1,3 +1,4 @@
+importScripts('widget.js');
 const MENUS = [
   ['link', 'Mit JDownloader herunterladen', ['link']],
   ['media', 'Bild/Video mit JDownloader herunterladen', ['image', 'video', 'audio']],
@@ -29,7 +30,7 @@ async function isOwnBridge(url, code) {
   } catch { return false; }
 }
 
-async function api(path, body) {
+async function request(path, body) {
   const { url, away, code: raw } = await chrome.storage.local.get(['url', 'away', 'code']);
   const code = (raw || '').trim().toLowerCase();
   if (!(url || away) || !code) throw new Error('Bitte zuerst über das Symbol Adresse und Kopplungscode eintragen.');
@@ -45,10 +46,12 @@ async function api(path, body) {
     });
   } catch { throw new Error('Keine Verbindung zu ' + base); }
   const j = await r.json().catch(() => ({}));
-  if (!r.ok) throw new Error(j.meldung || 'Fehler ' + r.status);
-  if (!j.meldung) throw new Error('Unerwartete Antwort von ' + base);
-  return path === '/api/status' ? j.meldung + (local ? ' (Heimnetz)' : ' (unterwegs)') : j.meldung;
+  if (!r.ok) throw Object.assign(new Error(j.meldung || 'Fehler ' + r.status), { status: r.status });
+  if (!j.meldung && !j.ok) throw new Error('Unerwartete Antwort von ' + base);
+  if (path === '/api/status') j.meldung += local ? ' (Heimnetz)' : ' (unterwegs)';
+  return { ...j, base };
 }
+const api = async (path, body) => (await request(path, body)).meldung;
 const report = (p) => p.then((m) => notify(m), (e) => notify(e.message, false));
 
 function selectedLinks() {
@@ -108,11 +111,77 @@ const removePending = (test) => locked(async () => {
 });
 chrome.windows.onRemoved.addListener((win) => { removePending((_, p) => p.win === win); });
 
+// --- Captchas: JDownloader regelmäßig fragen und ein Fenster zum Lösen öffnen ---
+const watch = () => chrome.alarms.get('captcha').then((a) => a || chrome.alarms.create('captcha', { periodInMinutes: 0.5 }));
+chrome.runtime.onInstalled.addListener(watch); chrome.runtime.onStartup.addListener(watch); watch();
+chrome.alarms.onAlarm.addListener((a) => { if (a.name === 'captcha') locked(checkCaptchas); });
+const origins = async () => { const s = await chrome.storage.local.get(['url', 'away']); return [s.url, s.away].filter(Boolean); };
+
+async function checkCaptchas() {
+  const { code, captchas = true } = await chrome.storage.local.get(['code', 'captchas']);
+  const { halt, seen = [] } = await chrome.storage.session.get(['halt', 'seen']);
+  if (!code || !captchas || halt) return;
+  let open;
+  try { open = (await request('/api/captcha')).captchas || []; } catch (e) {
+    if (e.status === 401 || e.status === 429) await chrome.storage.session.set({ halt: true }); // erst nach neuem Speichern weiter
+    return;
+  }
+  const fresh = open.filter((c) => !seen.includes(c.id));
+  await chrome.storage.session.set({ seen: open.map((c) => c.id) });
+  if (!fresh.length) return;
+  const own = await origins(), tabs = await chrome.tabs.query({ active: true, lastFocusedWindow: true });
+  if (tabs.some((t) => own.some((o) => t.url?.startsWith(o + '/')))) return; // die Webseite zeigt es schon selbst
+  await openCaptchaWindow();
+}
+async function openCaptchaWindow() {
+  const [tab] = await chrome.tabs.query({ url: chrome.runtime.getURL('captcha.html') });
+  if (tab) return chrome.windows.update(tab.windowId, { focused: true });
+  return chrome.windows.create({ url: 'captcha.html', type: 'popup', width: 460, height: 560 });
+}
+async function openWidget(c) {
+  const w = c?.widget; let page;
+  try { page = new URL(/^https?:\/\//i.test(w.seite) ? w.seite : 'https://' + w.seite); } catch { throw new Error('Die Seite des Anbieters ist unbekannt.'); }
+  if (!page.hostname.includes('.')) throw new Error('Die Seite des Anbieters ist unbekannt.');
+  // robots.txt: leere Textseite unter derselben Adresse, ohne Werbung und Skripte
+  const win = await chrome.windows.create({ url: 'https://' + page.hostname + '/robots.txt', type: 'popup', width: 460, height: 680 });
+  const { widgets = {} } = await chrome.storage.session.get('widgets');
+  widgets[win.tabs[0].id] = { id: c.id, host: page.hostname, w: { ...w, art: c.art } };
+  await chrome.storage.session.set({ widgets });
+  const t = await chrome.tabs.get(win.tabs[0].id); if (t.status === 'complete') await inject(t);
+}
+async function inject(tab) {
+  const { widgets = {} } = await chrome.storage.session.get('widgets'), x = widgets[tab.id];
+  if (!x || x.da) return;
+  const bare = (h) => h.replace(/^www\./, '');
+  let host = ''; try { host = new URL(tab.url).hostname; } catch { /* noch keine Adresse */ }
+  if (bare(host) !== bare(x.host)) return;
+  // Kurz nach dem Öffnen kann noch die leere Startseite im Fenster sein, dann meldet widgetPage false
+  const [res] = await chrome.scripting.executeScript({ target: { tabId: tab.id }, world: 'MAIN', func: widgetPage, args: [{ ...x.w, host: bare(x.host) }] }).catch(() => []);
+  if (res?.result) { x.da = true; await chrome.storage.session.set({ widgets }); }
+}
+chrome.tabs.onUpdated.addListener((id, info, tab) => { if (info.status === 'complete') locked(() => inject(tab)); });
+chrome.tabs.onRemoved.addListener((id) => locked(async () => { const { widgets = {} } = await chrome.storage.session.get('widgets'); if (widgets[id]) { delete widgets[id]; await chrome.storage.session.set({ widgets }); } }));
+async function gotToken(token, tab) {
+  const { widgets = {} } = await chrome.storage.session.get('widgets'), x = widgets[tab?.id];
+  if (!x?.da || typeof token !== 'string') return;
+  try { notify(await api('/api/captcha', { id: x.id, aktion: 'loesen', antwort: token })); } catch (e) { notify(e.message, false); }
+  chrome.tabs.remove(tab.id).catch(() => {});
+}
+
 chrome.runtime.onMessage.addListener((msg, sender, reply) => {
+  if (msg.type === 'token') { gotToken(msg.token, sender.tab); return; }
+  if (msg.type === 'zeigen') { // Knopf auf der eigenen Webseite
+    origins().then(async (o) => { const ok = o.includes(sender.origin); if (ok) await openCaptchaWindow(); reply(ok); }).catch(() => reply(false));
+    return true;
+  }
   if (msg.type === 'cnl') { handleCnl(msg.data, sender); return; }
   // Alles Weitere nur von den eigenen Seiten der Erweiterung
   if (!sender.url?.startsWith(chrome.runtime.getURL(''))) return;
+  if (msg.type === 'api') { request(msg.path, msg.body).then((j) => reply({ ok: true, j }), (e) => reply({ ok: false, m: e.message })); return true; }
+  if (msg.type === 'base') { origins().then((o) => reply({ base: o.at(-1) })); return true; }
+  if (msg.type === 'widget') { locked(() => openWidget(msg.captcha)).then(() => reply({ ok: true }), (e) => reply({ ok: false, m: e.message })); return true; }
   if (msg.type === 'test') {
+    chrome.storage.session.remove('halt');
     api('/api/status').then((m) => reply({ ok: true, m }), (e) => reply({ ok: false, m: e.message }));
     return true;
   }

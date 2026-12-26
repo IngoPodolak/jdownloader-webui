@@ -46,8 +46,6 @@ def packages(art):
     answer = {"ok": True, "pakete": rows, "anzahl": len(found)}
     if art == "sammler":
         answer["sammelt"] = bool(_optional("/linkgrabberv2/isCollecting", False))
-    else:
-        answer["captcha"] = len(_optional("/captcha/list", []) or [])
     return answer
 
 

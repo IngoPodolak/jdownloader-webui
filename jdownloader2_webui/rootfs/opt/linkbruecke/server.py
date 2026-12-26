@@ -14,6 +14,7 @@ from pathlib import Path
 from urllib.parse import parse_qs, urlencode, urlsplit
 
 import anmeldung
+import captcha
 import listen
 import ordner
 import uebersicht
@@ -271,9 +272,9 @@ class Handler(BaseHTTPRequestHandler):
         if path in ("/", "/senden", "/waechter", "/listen"):
             page = "index.html" if path == "/" else path[1:] + ".html"
             return self.send(200, (HERE / page).read_bytes(), "text/html; charset=utf-8")
-        if path in ("/design.css", "/design.js", "/app.js", "/teile.js"):
+        if path in ("/design.css", "/design.js", "/app.js", "/teile.js", "/captcha.js"):
             kind = "text/css" if path.endswith("css") else "text/javascript"
-            return self.send(200, (HERE / path[1:]).read_bytes(), kind + "; charset=utf-8")
+            return self.send(200, (HERE / ("extension" if path == "/captcha.js" else "") / path[1:]).read_bytes(), kind + "; charset=utf-8")
         if path == "/erweiterung.zip":
             buf = io.BytesIO()
             with zipfile.ZipFile(buf, "w", zipfile.ZIP_DEFLATED) as z:
@@ -287,11 +288,13 @@ class Handler(BaseHTTPRequestHandler):
                 return self.send(400, {"ok": False})
             proof = hmac.new(self.server.code.encode(), b"ping:" + nonce.encode(), hashlib.sha256).hexdigest()
             return self.send(200, {"ok": True, "beweis": proof})
-        if path in ("/api/liste", "/api/dateien", "/api/einstellungen", "/api/ordner"):
+        if path in ("/api/liste", "/api/dateien", "/api/einstellungen", "/api/ordner", "/api/captcha"):
             if not self.authorized():
                 return
             q = parse_qs(urlsplit(self.path).query)
             art = q.get("art", [""])[0]
+            if path == "/api/captcha":
+                return self.watch(lambda w: captcha.detail(q["id"][0]) if q.get("id") else captcha.listing())
             if path == "/api/ordner":
                 return self.watch(lambda w: ordner.children(q["pfad"][0]) if q.get("pfad") else ordner.listing())
             if path == "/api/liste":
@@ -331,7 +334,7 @@ class Handler(BaseHTTPRequestHandler):
             return self.native("POST")
         if path.startswith("/jd/"):
             return self.surface()
-        if path not in ("/api/add", "/api/cnl", "/api/waechter", "/api/uebersicht", "/api/liste", "/api/einstellungen", "/api/ordner"):
+        if path not in ("/api/add", "/api/cnl", "/api/waechter", "/api/uebersicht", "/api/liste", "/api/einstellungen", "/api/ordner", "/api/captcha"):
             self.close_connection = True
             return self.send(404, {"ok": False, "meldung": "Nicht gefunden."})
         if not self.authorized():
@@ -342,8 +345,8 @@ class Handler(BaseHTTPRequestHandler):
             assert isinstance(data, dict)
         except (ValueError, AssertionError):
             return self.send(400, {"ok": False, "meldung": "Ungültige Anfrage."})
-        if path in ("/api/liste", "/api/einstellungen", "/api/ordner"):
-            action = {"/api/liste": listen.act, "/api/ordner": ordner.favorite}.get(path, listen.save_settings)
+        if path in ("/api/liste", "/api/einstellungen", "/api/ordner", "/api/captcha"):
+            action = {"/api/liste": listen.act, "/api/ordner": ordner.favorite, "/api/captcha": captcha.act}.get(path, listen.save_settings)
             return self.watch(lambda w: {"ok": True, "meldung": action(data)})
         if path == "/api/uebersicht":
             return self.watch(lambda w: {"ok": True, "meldung": self.server.overview.act(data)})

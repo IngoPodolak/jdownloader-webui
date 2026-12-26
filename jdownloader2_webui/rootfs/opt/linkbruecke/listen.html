@@ -2,8 +2,7 @@
 <title>JDownloader – Listen</title><link rel="stylesheet" href="/design.css"><script src="/design.js"></script><body>
 <div class="wrap" style="max-width:920px"><header><div><h1 id="title"></h1><span class="mu" id="sub">Verbinde …</span></div>
 <button class="ic" data-pop="p-add" aria-label="Links einfügen"><svg><use href="#i-plus"/></svg></button><button class="ic" id="set" aria-label="Einstellungen"><svg><use href="#i-cog"/></svg></button></header>
-<div class="col"><a class="pill" id="cap" href="/jd/" hidden><span class="ic wa"><svg><use href="#i-off"/></svg></span><span class="t"><b id="capt"></b><small>In der JDownloader-Oberfläche lösen</small></span></a>
-<div class="pill search"><span class="ic"><svg><use href="#i-find"/></svg></span><input type="text" id="q" placeholder="Pakete suchen" aria-label="Pakete suchen"></div>
+<div class="col"><div class="pill search"><span class="ic"><svg><use href="#i-find"/></svg></span><input type="text" id="q" placeholder="Pakete suchen" aria-label="Pakete suchen"></div>
 <div class="tabs" id="tabs"></div><div class="col" id="list"></div></div></div>
 <div id="bar" hidden><b id="cnt"></b></div>
 <dialog id="p-add" data-t="Links einfügen" data-i="plus"><textarea id="links" aria-label="Links" placeholder="https://… (eine Adresse pro Zeile)"></textarea><button class="cta" id="send">Senden</button></dialog>
@@ -12,7 +11,7 @@
 <div class="f"><span>Unterordner (optional)</span><input type="text" id="e-sub" aria-label="Unterordner" autocomplete="off" spellcheck="false" placeholder="neu oder vorhanden"><div class="tabs" id="d-sub" style="margin-top:8px"></div><p class="mu" id="d-goal"></p></div><label class="f"><span>Priorität</span><select id="e-prio"><option value="HIGHEST">Höchste</option><option value="HIGHER">Sehr hoch</option><option value="HIGH">Hoch</option><option value="DEFAULT">Normal</option><option value="LOW">Niedrig</option><option value="LOWER">Sehr niedrig</option><option value="LOWEST">Niedrigste</option></select></label><button class="cta" id="e-save">Speichern</button></dialog>
 <dialog id="p-set" data-t="Einstellungen" data-i="cog"><label class="f"><span>Gleichzeitige Downloads</span><input type="number" id="s-many" min="1" max="20"></label><label class="f"><span>Davon höchstens je Anbieter</span><input type="number" id="s-host" min="1" max="20"></label><label class="f c"><input type="checkbox" id="s-on"><span>Tempo begrenzen</span></label><label class="f"><span>Höchstens MB/s</span><input type="number" id="s-lim" min="0.1" max="2000" step="0.1"></label><button class="cta" id="s-save">Speichern</button></dialog>
 <dialog id="p-ask" data-t="Bitte bestätigen" data-i="off"><p id="a-text"></p><button class="cta" id="a-yes" style="background:#c0392f;color:#fff"></button></dialog>
-<script src="/app.js"></script><script src="/teile.js"></script>
+<script src="/captcha.js"></script><script src="/app.js"></script><script src="/teile.js"></script>
 <script>
 const FILTER = { downloads: [['alle', 'Alle', () => true], ['aktiv', 'Lädt', (p) => p.laeuft], ['offen', 'Offen', (p) => !p.fertig], ['fertig', 'Fertig', (p) => p.fertig]], sammler: [['alle', 'Alle', () => true]] };
 let art, data = [], filter = 'alle', seq = 0;
@@ -154,14 +153,13 @@ async function load(force) {
     await Promise.all([...open.keys()].slice(0, 8).map(loadFiles)); if (my !== seq || a !== art) return;
     const total = data.reduce((s, p) => s + p.gesamt, 0);
     $('sub').textContent = [j.anzahl + (j.anzahl === 1 ? ' Paket' : ' Pakete'), size(total), j.sammelt ? 'sammelt Links …' : ''].filter(Boolean).join(' · ');
-    $('cap').hidden = !j.captcha; $('capt').textContent = j.captcha === 1 ? 'Ein Captcha wartet' : j.captcha + ' Captchas warten';
     draw(); bar();
   } catch (e) { if (my === seq) $('sub').textContent = e.message; if (e.status === 401 || e.status === 429) stop = true; }
   finally { if (my === seq) busy = false; }
 }
 function show() {
   art = location.hash === '#sammler' ? 'sammler' : 'downloads'; filter = 'alle'; data = []; open.clear(); parts.clear(); nodes.clear(); clear();
-  $('title').textContent = document.title = art === 'sammler' ? 'Linksammler' : 'Downloads'; $('cap').hidden = true; $('list').replaceChildren(); tabs(); load(true);
+  $('title').textContent = document.title = art === 'sammler' ? 'Linksammler' : 'Downloads'; $('list').replaceChildren(); tabs(); load(true);
 }
 $('q').oninput = draw;
 $('send').onclick = async () => { try { toast((await api('/api/add', { urls: $('links').value })).meldung); $('links').value = ''; $('p-add').close(); location.hash = 'sammler'; } catch (e) { fail(e); } };

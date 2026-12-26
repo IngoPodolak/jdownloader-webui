@@ -21,7 +21,7 @@
 <dialog id="p-cnl" data-t="Click'n'Load ohne Erweiterung" data-i="pc"><p>Einmalig unter Windows die <b>Eingabeaufforderung als Administrator</b> öffnen und ausführen:</p><pre id="on"></pre><p>Rückgängig machen:</p><pre>netsh interface portproxy delete v4tov4 listenaddress=127.0.0.1 listenport=9666</pre><p>Auf diesem PC darf dann kein eigener JDownloader laufen. Beim ersten Mal je Webseite fragt JDownloader in seiner Oberfläche nach.</p></dialog>
 <div id="over" hidden>Loslassen zum Senden</div>
 <div id="toast" role="status" hidden></div>
-<script src="/app.js"></script>
+<script src="/captcha.js"></script><script src="/app.js"></script>
 <script>
 const act = async (body) => { try { toast((await api('/api/uebersicht', body)).meldung); } catch (e) { toast(e.message, true); } load(); };
 
