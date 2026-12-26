@@ -70,7 +70,7 @@ def packages(art, owners, me, everything):
 def files(art, package, owners, me, everything):
     area = _area(art)
     links, pkgs = owners.pick(area, me, everything, [], _ids([package]))
-    q = {"bytesTotal": True, "enabled": True, "host": True, "priority": True, "status": True,
+    q = {"bytesTotal": True, "enabled": True, "host": True, "priority": True, "status": True, "jobUUID": True,
          "packageUUIDs": _ids([package]), "maxResults": -1, "startAt": 0}
     q.update(dict.fromkeys(("bytesLoaded", "finished", "running", "speed", "eta", "extractionStatus") if art == "downloads"
                            else ("availability", "variants", "variantID", "variantName"), True))
@@ -83,6 +83,7 @@ def files(art, package, owners, me, everything):
          "fertig": bool(f.get("finished")), "laeuft": bool(f.get("running")), "tempo": max(f.get("speed") or 0, 0),
          "status": f.get("status") or "", "hoster": f.get("host") or "", "online": f.get("availability") or "",
          "entpackt": f.get("extractionStatus") or "", "wahl": bool(f.get("variants")),
+         "zugeordnet": (f.get("jobUUID") or -1) > 0,
          "variante": (f.get("variant") or {}).get("name") or ""}
         for f in found[:5000]]}
 

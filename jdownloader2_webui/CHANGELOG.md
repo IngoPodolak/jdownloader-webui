@@ -1,5 +1,9 @@
 # Änderungen
 
+## 26.09.1-16
+
+- Dateilisten zeigen intern an, ob sich ein Link einem Benutzer zuordnen lässt.
+
 ## 26.09.1-15
 
 - **Eigene Listen je Benutzer:** Jeder Benutzer aus Home Assistant sieht nur seine Links und Downloads, mit eigenem Ordner, eigenen Favoriten und eigenem Kopplungscode. Administratoren schalten zwischen „Meine“ und „Alle“ um. Dafür die Option `only_admins` ausschalten.
