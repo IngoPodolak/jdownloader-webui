@@ -1,5 +1,10 @@
 # Änderungen
 
+## 26.09.1-21
+
+- Neue Themes für Startseite und Listen: Standard, Dunkel, Hell, OLED, Smart Mirror, Frosted Glass, Frosted Hell, Liquid Glass, Window Glow, OLED rot und Mushroom.
+- „Wie im Dashboard“ folgt dem Design, das in Home Assistant für alle Dashboards gewählt ist (Rondo oder Stil-Umschalter). Ohne diese Wahl gilt hell oder dunkel wie im Gerät.
+
 ## 26.09.1-20
 
 - Hinweis statt Häkchen beim Archivpasswort: JDownloader merkt sich passende Passwörter selbst.

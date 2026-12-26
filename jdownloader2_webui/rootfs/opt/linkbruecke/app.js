@@ -24,9 +24,11 @@ for (const d of document.querySelectorAll('dialog')) {
   d.onclick = (e) => { if (e.target === d) d.close(); };
 }
 for (const b of document.querySelectorAll('[data-pop]')) b.onclick = () => $(b.dataset.pop).showModal();
+// Zentrale Design-Wahl aus Home Assistant holen
+const loadShared = async (tell) => { if (theme() !== 'dashboard') return; try { const { design } = await api('/api/design'); remember('dashboard', JSON.stringify(design || null)); applyTheme(); if (tell && !design) toast('In Home Assistant ist noch kein Design für alle Dashboards gewählt.'); } catch (e) { if (tell) toast(e.message, true); } };
 const showThemes = () => $('themes').replaceChildren(...THEMES.map(([id, name, sub]) => {
   const on = theme() === id, b = el('button', 'pill', el('span', 'ic' + (on ? ' ac' : ''), icon(on ? 'check' : 'look')), el('span', 't', el('b', '', name), el('small', '', sub)));
-  b.setAttribute('aria-pressed', on); b.onclick = () => { remember('theme', id); applyTheme(); showThemes(); }; return b;
+  b.setAttribute('aria-pressed', on); b.onclick = () => { remember('theme', id); applyTheme(); showThemes(); if (id === 'dashboard') loadShared(true); }; return b;
 }));
 showThemes();
 
@@ -55,6 +57,7 @@ markDock(); addEventListener('hashchange', markDock);
 // Nach der Anmeldung mit Home Assistant ist der Code automatisch da
 const whoami = () => fetch('/api/ich', { headers: remember('code') ? { 'X-Kopplungscode': remember('code') } : {} }).then((r) => r.json()).then((j) => { if (j.angemeldet) { remember('code', j.code); $('ui').hidden = !j.admin; } me = j; return j; }).catch(() => ({}));
 const ready = whoami();
+ready.then(() => loadShared()); addEventListener('visibilitychange', () => { if (!document.hidden) loadShared(); });
 
 // Captchas: neue öffnen sich von selbst, solange kein anderes Pop-up offen ist
 let caps = [], capNow = null, capStop = false, capAck = 0;

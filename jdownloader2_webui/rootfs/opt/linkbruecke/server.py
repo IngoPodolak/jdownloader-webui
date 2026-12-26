@@ -304,6 +304,7 @@ class Handler(BaseHTTPRequestHandler):
             "/api/ordner": lambda me: ordner.children(me, q["pfad"]) if q.get("pfad") else ordner.listing(me),
             "/api/captcha": lambda me: captcha.detail(q["id"], owners, me) if q.get("id") else captcha.listing(owners, me, everything),
             "/api/uebersicht": lambda me: self.server.overview.data(owners, me, everything),
+            "/api/design": lambda me: hintergrund.design(),
             "/api/verwaltung": lambda me: verwaltung.read(q.get("teil"), self.server, me),
             "/api/waechter": lambda me: me.need_admin() or self.server.watcher.listing(),
             "/api/waechter/vorschlaege": lambda me: me.need_admin() or {"ok": True, "links": self.server.watcher.suggestions()},

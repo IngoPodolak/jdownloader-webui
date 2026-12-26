@@ -3,6 +3,7 @@ import http.client, json, os, re, threading, time
 from pathlib import Path
 from urllib.parse import urlsplit
 
+import anmeldung
 import captcha
 import fragen
 from benutzer import write
@@ -45,6 +46,25 @@ def core(method, path, body=None):
         raise WatchError("Home Assistant ist von der App aus nicht erreichbar.")
     finally:
         c.close()
+
+
+_design = (0, None)
+
+
+def design():
+    """Design, das in Home Assistant fuer alle Dashboards gewaehlt wurde. Fehlt es, bleibt die Wahl der Seite."""
+    global _design
+    if time.monotonic() - _design[0] > 10 or not _design[0]:
+        u, token, found = urlsplit(CORE), _token(), None
+        try:
+            value = token and (anmeldung.ask(f"{u.scheme}://{u.netloc}", token, {"type": "frontend/get_system_data", "key": "hc_glass"},
+                                             u.path.rsplit("/api", 1)[0] + "/websocket") or {}).get("value")
+            if isinstance(value, dict) and isinstance(value.get("style"), str):
+                found = {k: value[k] for k in ("style", "transparency", "blur") if isinstance(value.get(k), (str, int, float))}
+        except (OSError, ValueError, TypeError, KeyError):
+            pass
+        _design = (time.monotonic(), found)
+    return {"ok": True, "design": _design[1]}
 
 
 def services():

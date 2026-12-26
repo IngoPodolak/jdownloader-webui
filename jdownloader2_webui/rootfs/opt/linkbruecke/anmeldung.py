@@ -151,15 +151,15 @@ def _post(origin, path, body, headers):
         c.close()
 
 
-def _current_user(origin, access):
-    """Fragt Home Assistant ueber dessen WebSocket, wem der gerade erhaltene Zugang gehoert."""
+def ask(origin, access, command, path="/api/websocket"):
+    """Ein einzelner Befehl an den WebSocket von Home Assistant."""
     u = urlsplit(origin)
     secure = u.scheme == "https"
     s = socket.create_connection((u.hostname, u.port or (443 if secure else 80)), timeout=10)
     try:
         if secure:
             s = ssl.create_default_context().wrap_socket(s, server_hostname=u.hostname)
-        s.sendall((f"GET /api/websocket HTTP/1.1\r\nHost: {u.netloc}\r\nUpgrade: websocket\r\nConnection: Upgrade\r\n"
+        s.sendall((f"GET {path} HTTP/1.1\r\nHost: {u.netloc}\r\nUpgrade: websocket\r\nConnection: Upgrade\r\n"
                    f"Sec-WebSocket-Key: {base64.b64encode(secrets.token_bytes(16)).decode()}\r\n"
                    "Sec-WebSocket-Version: 13\r\nUser-Agent: JDownloader-Startseite\r\n\r\n").encode())
         f = s.makefile("rb")
@@ -199,13 +199,18 @@ def _current_user(origin, access):
         receive("auth_required")
         send({"type": "auth", "access_token": access})
         receive("auth_ok")
-        send({"id": 1, "type": "auth/current_user"})
-        user = receive("result")["result"]
-        if not re.fullmatch(r"[0-9A-Za-z_-]{8,64}", user["id"]):
-            raise ValueError("unbekannte Kennung")
-        return {"id": user["id"], "name": user.get("name") or "", "admin": bool(user.get("is_admin") or user.get("is_owner"))}
+        send({"id": 1, **command})
+        return receive("result")["result"]
     finally:
         s.close()
+
+
+def _current_user(origin, access):
+    """Wem gehoert der gerade erhaltene Zugang?"""
+    user = ask(origin, access, {"type": "auth/current_user"})
+    if not re.fullmatch(r"[0-9A-Za-z_-]{8,64}", user["id"]):
+        raise ValueError("unbekannte Kennung")
+    return {"id": user["id"], "name": user.get("name") or "", "admin": bool(user.get("is_admin") or user.get("is_owner"))}
 
 
 def same_origin(headers):
