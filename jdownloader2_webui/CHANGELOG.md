@@ -1,5 +1,10 @@
 # Änderungen
 
+## 26.09.1-17
+
+- „Nur übernehmen“ startet den Download wirklich nicht mehr von selbst. Play startet JDownloader, falls er angehalten ist.
+- Die Meldung „Download fertig“ kommt auch, wenn JDownloader fertige Einträge sofort löscht.
+
 ## 26.09.1-16
 
 - Dateilisten zeigen intern an, ob sich ein Link einem Benutzer zuordnen lässt.

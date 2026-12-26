@@ -10,7 +10,7 @@ from waechter import Unreachable, WatchError, call
 FILE = Path(os.environ.get("LB_TIMES", "/config/linkbruecke_zeit.json"))
 CORE = os.environ.get("LB_CORE", "http://supervisor/core/api")
 SETTINGS = "org.jdownloader.settings.GeneralSettings"
-STEP = float(os.environ.get("LB_STEP", "15"))
+STEP = float(os.environ.get("LB_STEP", "8"))
 CLOCK = re.compile(r"([01]\d|2[0-3]):[0-5]\d")
 
 
@@ -123,20 +123,28 @@ class Background:
         if not people:
             self.open = self.told = None
             return
-        packages = {p.get("uuid"): p for p in call("/downloadsV2/queryPackages", {
-            "finished": True, "enabled": True, "childCount": True, "maxResults": -1, "startAt": 0}) or []}
-        pending = {i for i, p in packages.items() if not p.get("finished")}
-        done = [i for i in packages if self.open and i in self.open and i not in pending]
-        self.open = pending
+        now, done = {}, []
+        owner = {}
+        for l in call("/downloadsV2/queryLinks", {"jobUUID": True, "maxResults": -1, "startAt": 0}) or []:
+            owner.setdefault(l.get("packageUUID"), set()).add(self.owners.owner(l))
+        for p in call("/downloadsV2/queryPackages", {"finished": True, "running": True, "bytesLoaded": True, "bytesTotal": True,
+                                                     "maxResults": -1, "startAt": 0}) or []:
+            i, name, who = p.get("uuid"), p.get("name") or "Paket", owner.get(p.get("uuid"), {""})
+            if not p.get("finished"):
+                almost = bool(p.get("running")) and (p.get("bytesLoaded") or 0) >= 0.9 * (p.get("bytesTotal") or 1)
+                now[i] = (name, who, almost)
+            elif self.open and i in self.open:
+                done.append((name, who))
+            if self.open:
+                self.open.pop(i, None)
+        # JDownloader kann fertige Eintraege nach dem Entpacken sofort loeschen
+        done += [(name, who) for name, who, almost in (self.open or {}).values() if almost]
+        self.open = now
         jobs = {j["id"]: j for j in captcha._jobs()}
         fresh = [j for i, j in jobs.items() if self.told is not None and i not in self.told]
         self.told = set(jobs)
-        if done:
-            owner = {}
-            for l in call("/downloadsV2/queryLinks", {"jobUUID": True, "packageUUIDs": done, "maxResults": -1, "startAt": 0}) or []:
-                owner.setdefault(l.get("packageUUID"), set()).add(self.owners.owner(l))
-            for i in done:
-                self.tell(people, owner.get(i, {""}), "Download fertig", packages[i].get("name") or "Paket")
+        for name, who in done:
+            self.tell(people, who, "Download fertig", name)
         for j in fresh:
             self.tell(people, {self.owners.of_link(j["link"])}, "Captcha wartet", j["hoster"] or "JDownloader")
 

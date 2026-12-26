@@ -1,6 +1,7 @@
 """Live-Daten und Schalter fuer die Startseite (Tempo, Verlauf, Pakete)."""
 import collections, os, shutil, threading, time
 
+import listen
 import waechter
 from waechter import Unreachable, WatchError, call
 
@@ -70,5 +71,7 @@ class Overview:
                 raise WatchError("Unbekanntes Paket.")
             on = data.get("an") is True
             call("/downloadsV2/setEnabled", on, *owners.pick("downloadsV2", me, everything, [], [int(pid)]))
+            if on:
+                listen.run_if_stopped()
             return "Paket wird geladen." if on else "Paket wird übersprungen."
         raise WatchError("Ungültige Anfrage.")

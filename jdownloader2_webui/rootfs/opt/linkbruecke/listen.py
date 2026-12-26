@@ -147,6 +147,11 @@ def add(data, links, owners, me):
     return done
 
 
+def run_if_stopped():
+    if str(call("/downloadcontroller/getCurrentState") or "") in ("IDLE", "STOPPED_STATE"):
+        call("/downloadcontroller/start")
+
+
 def _move(area, me, owners, everything, pkgs, where):
     """Pakete in der sichtbaren Reihenfolge verschieben."""
     order = [p.get("uuid") for p in call(f"/{area}/queryPackages", {"maxResults": -1, "startAt": 0}) or []]
@@ -239,6 +244,8 @@ def act(data, owners, me, everything):
     links, pkgs = pick()
     if action in ("an", "aus"):
         call(f"/{area}/setEnabled", action == "an", links, pkgs)
+        if action == "an" and art == "downloads":
+            run_if_stopped()
         return "Wird geladen." if action == "an" else "Wird übersprungen."
     if action == "entfernen":
         call(f"/{area}/removeLinks", links, pkgs)
@@ -256,8 +263,10 @@ def act(data, owners, me, everything):
         call(f"/{area}/forceDownload", links, pkgs)
         return "Wird sofort geladen."
     if action == "uebernehmen" and art == "sammler":
+        # JDownloader startet beim Uebernehmen je nach Einstellung von selbst; ausgeschaltete Links laedt er nicht
+        call(f"/{area}/setEnabled", False, links, pkgs)
         call(f"/{area}/moveToDownloadlist", links, pkgs)
-        return "In die Downloads übernommen."
+        return "Übernommen. Geladen wird erst, wenn du dort auf Play tippst."
     if action == "pruefen":
         call(f"/{area}/startOnlineStatusCheck", links, pkgs)
         return "Verfügbarkeit wird geprüft."
