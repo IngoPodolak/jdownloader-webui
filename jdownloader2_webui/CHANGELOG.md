@@ -1,5 +1,9 @@
 # Änderungen
 
+## 26.09.1-12
+
+- „Zuletzt benutzt“ zeigt nur noch Ordner, die sich auch auswählen lassen.
+
 ## 26.09.1-11
 
 - Zielordner wählen: Favoritenleiste, zuletzt benutzte Ordner (auch aus JDownloader) und Unterordner, vorhandene oder neue.

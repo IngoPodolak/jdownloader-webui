@@ -44,8 +44,11 @@ def listing():
     for p in d["zuletzt"] + [h for h in history if isinstance(h, str)]:
         if "<" in p:  # Platzhalter wie <jd:packagename>: Ordner davor nehmen
             p = p.split("<", 1)[0]
-        p = posixpath.normpath(p.strip()) if p.strip().startswith("/") else ""
-        if p and p != "/" and p not in recent:
+        try:
+            p = clean_folder(p, "") if p.strip().startswith("/") else ""
+        except WatchError:
+            continue  # ausserhalb von /media und /share oder versehentlich eingetragene Adresse
+        if p and p not in recent:
             recent.append(p)
     return {"ok": True, "favoriten": d["favoriten"], "zuletzt": recent[:RECENT], "standard": default_folder()}
 
