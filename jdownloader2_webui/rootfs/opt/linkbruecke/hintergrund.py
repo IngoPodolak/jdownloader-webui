@@ -1,0 +1,152 @@
+"""Nebenaufgaben: Tempo nach Uhrzeit und Meldungen ueber Home Assistant (fertig, Captcha wartet)."""
+import http.client, json, os, re, threading, time
+from pathlib import Path
+from urllib.parse import urlsplit
+
+import captcha
+from benutzer import write
+from waechter import Unreachable, WatchError, call
+
+FILE = Path(os.environ.get("LB_TIMES", "/config/linkbruecke_zeit.json"))
+CORE = os.environ.get("LB_CORE", "http://supervisor/core/api")
+SETTINGS = "org.jdownloader.settings.GeneralSettings"
+STEP = float(os.environ.get("LB_STEP", "15"))
+CLOCK = re.compile(r"([01]\d|2[0-3]):[0-5]\d")
+
+
+def _token():
+    if os.environ.get("SUPERVISOR_TOKEN"):
+        return os.environ["SUPERVISOR_TOKEN"]
+    try:  # der Dienst bekommt nicht immer die Umgebung des Containers
+        for part in Path("/proc/1/environ").read_bytes().split(b"\0"):
+            if part.startswith(b"SUPERVISOR_TOKEN="):
+                return part.split(b"=", 1)[1].decode()
+    except OSError:
+        pass
+    return ""
+
+
+def core(method, path, body=None):
+    """Aufruf an Home Assistant ueber den Supervisor."""
+    u, token = urlsplit(CORE), _token()
+    if not token:
+        raise WatchError("Home Assistant ist von der App aus nicht erreichbar.")
+    c = http.client.HTTPConnection(u.hostname, u.port or 80, timeout=10)
+    try:
+        c.request(method, u.path + path, json.dumps(body) if body is not None else None,
+                  {"Authorization": "Bearer " + token, "Content-Type": "application/json"})
+        r = c.getresponse()
+        raw = r.read(8 * 1024 * 1024)
+        if r.status not in (200, 201):
+            raise WatchError(f"Home Assistant meldet einen Fehler ({r.status}).")
+        return json.loads(raw or b"null")
+    except (OSError, ValueError, http.client.HTTPException):
+        raise WatchError("Home Assistant ist von der App aus nicht erreichbar.")
+    finally:
+        c.close()
+
+
+def services():
+    """Moegliche Ziele fuer Meldungen."""
+    out = ["persistent_notification.create"]
+    for d in core("GET", "/services") or []:
+        if d.get("domain") == "notify":
+            out += ["notify." + s for s in sorted(d.get("services") or {}) if s not in ("send_message", "persistent_notification")]
+    return out
+
+
+def notify(service, title, text):
+    core("POST", "/services/" + service.replace(".", "/", 1), {"title": title, "message": text})
+
+
+class Background:
+    def __init__(self, users, owners):
+        self.users, self.owners, self.lock = users, owners, threading.RLock()
+        self.plan = {"an": False, "von": "08:00", "bis": "22:00", "tempo": 10, "drin": False}
+        try:
+            self.plan.update(json.loads(FILE.read_text()))
+        except (OSError, ValueError, TypeError):
+            pass
+        self.open, self.told, self.error = None, None, ""
+        for job, name in ((self.speed, "tempo"), (self.news, "meldungen")):
+            threading.Thread(target=self.loop, args=(job,), name=name, daemon=True).start()
+
+    @staticmethod
+    def loop(job):
+        while True:
+            try:
+                job()
+            except (Unreachable, WatchError):
+                pass
+            except Exception as e:  # Nebenaufgaben sollen weiterlaufen
+                print(f"Link-Bruecke: {type(e).__name__} in einer Nebenaufgabe: {e}", flush=True)
+            time.sleep(STEP)
+
+    # --- Tempo nach Uhrzeit
+    def inside(self):
+        p, now = self.plan, time.strftime("%H:%M")
+        if not p["an"] or p["von"] == p["bis"]:
+            return False
+        return p["von"] <= now < p["bis"] if p["von"] < p["bis"] else now >= p["von"] or now < p["bis"]
+
+    def speed(self, force=False):
+        """Schaltet nur beim Wechsel, damit zwischendurch von Hand geaendert werden kann."""
+        with self.lock:
+            now = self.inside()
+            if now == self.plan["drin"] and not (force and now):
+                return
+            if now:
+                call("/config/set", SETTINGS, None, "DownloadSpeedLimit", int(self.plan["tempo"] * 1e6))
+            call("/config/set", SETTINGS, None, "DownloadSpeedLimitEnabled", now)
+            self.plan["drin"] = now
+            write(FILE, json.dumps(self.plan))
+
+    def set_plan(self, data):
+        start, end = str(data.get("von") or ""), str(data.get("bis") or "")
+        try:
+            limit = float(data.get("tempo"))
+        except (TypeError, ValueError):
+            limit = 0
+        if not CLOCK.fullmatch(start) or not CLOCK.fullmatch(end) or start == end:
+            raise WatchError("Bitte zwei verschiedene Uhrzeiten eintragen.")
+        if not 0.1 <= limit <= 2000:
+            raise WatchError("Erlaubt sind 0,1 bis 2000 MB/s.")
+        with self.lock:
+            self.plan.update(an=data.get("an") is True, von=start, bis=end, tempo=limit)
+            write(FILE, json.dumps(self.plan))
+            self.speed(True)
+        return "Zeitplan gespeichert."
+
+    # --- Meldungen
+    def news(self):
+        people = [u for u in self.users.everyone() if u.notify]
+        if not people:
+            self.open = self.told = None
+            return
+        packages = {p.get("uuid"): p for p in call("/downloadsV2/queryPackages", {
+            "finished": True, "enabled": True, "childCount": True, "maxResults": -1, "startAt": 0}) or []}
+        pending = {i for i, p in packages.items() if not p.get("finished")}
+        done = [i for i in packages if self.open and i in self.open and i not in pending]
+        self.open = pending
+        jobs = {j["id"]: j for j in captcha._jobs()}
+        fresh = [j for i, j in jobs.items() if self.told is not None and i not in self.told]
+        self.told = set(jobs)
+        if done:
+            owner = {}
+            for l in call("/downloadsV2/queryLinks", {"jobUUID": True, "packageUUIDs": done, "maxResults": -1, "startAt": 0}) or []:
+                owner.setdefault(l.get("packageUUID"), set()).add(self.owners.owner(l))
+            for i in done:
+                self.tell(people, owner.get(i, {""}), "Download fertig", packages[i].get("name") or "Paket")
+        for j in fresh:
+            self.tell(people, {self.owners.of_link(j["link"])}, "Captcha wartet", j["hoster"] or "JDownloader")
+
+    def tell(self, people, owners, title, text):
+        for u in people:
+            if u.id in owners or u.admin and "" in owners:
+                try:
+                    notify(u.notify, title, text)
+                    self.error = ""
+                except WatchError as e:
+                    if str(e) != self.error:
+                        print(f"Link-Bruecke: Meldung nicht zugestellt. {e}", flush=True)
+                    self.error = str(e)

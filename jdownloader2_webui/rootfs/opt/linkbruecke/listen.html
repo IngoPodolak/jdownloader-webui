@@ -1,15 +1,17 @@
 <!doctype html><html lang="de"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <title>JDownloader – Listen</title><link rel="stylesheet" href="/design.css"><script src="/design.js"></script><body>
-<div class="wrap" style="max-width:920px"><header><div><h1 id="title"></h1><span class="mu" id="sub">Verbinde …</span></div>
-<button class="ic" data-pop="p-add" aria-label="Links einfügen"><svg><use href="#i-plus"/></svg></button><button class="ic" id="set" aria-label="Einstellungen"><svg><use href="#i-cog"/></svg></button></header>
+<div class="wrap" style="max-width:1120px"><header><div><h1 id="title"></h1><span class="mu" id="sub">Verbinde …</span></div>
+<span class="seg" id="view" hidden></span><button class="ic" data-pop="p-add" aria-label="Links einfügen"><svg><use href="#i-plus"/></svg></button><a class="ic" href="/verwaltung" aria-label="Verwaltung"><svg><use href="#i-cog"/></svg></a></header>
 <div class="col"><div class="pill search"><span class="ic"><svg><use href="#i-find"/></svg></span><input type="text" id="q" placeholder="Pakete suchen" aria-label="Pakete suchen"></div>
-<div class="tabs" id="tabs"></div><div class="col" id="list"></div></div></div>
+<div class="tabs" id="tabs"></div><div class="grid" id="list"></div></div></div>
 <div id="bar" hidden><b id="cnt"></b></div>
-<dialog id="p-add" data-t="Links einfügen" data-i="plus"><textarea id="links" aria-label="Links" placeholder="https://… (eine Adresse pro Zeile)"></textarea><button class="cta" id="send">Senden</button></dialog>
+<dialog id="p-add" data-t="Links einfügen" data-i="plus"><textarea id="links" aria-label="Links" placeholder="https://… (eine Adresse pro Zeile)"></textarea><div class="row2"><label class="f"><span>Paketname (optional)</span><input type="text" id="l-name" maxlength="200"></label><label class="f"><span>Passwort (optional)</span><input type="text" id="l-pass" autocomplete="off"></label></div><button class="cta" id="send">Senden</button></dialog>
 <dialog id="p-pack" data-t="Paket" data-i="list"><label class="f"><span>Name</span><input type="text" id="e-name" maxlength="200"></label><div class="f"><span>Zielordner</span><div class="tabs" id="d-fav" aria-label="Favoriten"></div><div class="dir"><input type="text" id="e-dir" aria-label="Zielordner" autocomplete="off" spellcheck="false"><button type="button" class="ic s" id="d-star"></button></div>
 <details id="d-old"><summary>Zuletzt benutzt</summary><div id="d-rec"></div></details></div>
 <div class="f"><span>Unterordner (optional)</span><input type="text" id="e-sub" aria-label="Unterordner" autocomplete="off" spellcheck="false" placeholder="neu oder vorhanden"><div class="tabs" id="d-sub" style="margin-top:8px"></div><p class="mu" id="d-goal"></p></div><label class="f"><span>Priorität</span><select id="e-prio"><option value="HIGHEST">Höchste</option><option value="HIGHER">Sehr hoch</option><option value="HIGH">Hoch</option><option value="DEFAULT">Normal</option><option value="LOW">Niedrig</option><option value="LOWER">Sehr niedrig</option><option value="LOWEST">Niedrigste</option></select></label><button class="cta" id="e-save">Speichern</button></dialog>
-<dialog id="p-set" data-t="Einstellungen" data-i="cog"><label class="f"><span>Gleichzeitige Downloads</span><input type="number" id="s-many" min="1" max="20"></label><label class="f"><span>Davon höchstens je Anbieter</span><input type="number" id="s-host" min="1" max="20"></label><label class="f c"><input type="checkbox" id="s-on"><span>Tempo begrenzen</span></label><label class="f"><span>Höchstens MB/s</span><input type="number" id="s-lim" min="0.1" max="2000" step="0.1"></label><button class="cta" id="s-save">Speichern</button></dialog>
+<dialog id="p-name" data-t="Name" data-i="pen"><input type="text" id="n-text" maxlength="200" aria-label="Name"><button class="cta" id="n-ok">Speichern</button></dialog>
+<dialog id="p-pass" data-t="Passwörter" data-i="key"><label class="f"><span>Zum Entpacken</span><input type="text" id="w-zip" autocomplete="off" spellcheck="false"></label><label class="f c"><input type="checkbox" id="w-all"><span>auch in die gemeinsame Passwortliste</span></label><label class="f"><span>Zum Herunterladen (falls der Link eins verlangt)</span><input type="text" id="w-link" autocomplete="off" spellcheck="false"></label><button class="cta" id="w-ok">Speichern</button></dialog>
+<dialog id="p-var" data-t="Qualität und Format" data-i="film"><div class="col" id="v-list"></div></dialog>
 <dialog id="p-ask" data-t="Bitte bestätigen" data-i="off"><p id="a-text"></p><button class="cta" id="a-yes" style="background:#c0392f;color:#fff"></button></dialog>
 <script src="/captcha.js"></script><script src="/app.js"></script><script src="/teile.js"></script>
 <script>
@@ -31,6 +33,8 @@ function bar() {
   const b = art === 'sammler'
     ? [chip('Laden', () => post('starten'), 'go'), chip('Nur übernehmen', () => post('uebernehmen')), chip('Online prüfen', () => post('pruefen'))]
     : [chip('Sofort laden', () => post('starten'), 'go'), chip('Laden', () => post('an')), chip('Überspringen', () => post('aus')), chip('Neu laden', () => ask('Bereits geladene Daten der Auswahl werden gelöscht und neu heruntergeladen.', 'Neu laden', () => post('neu')))];
+  if (n > 1 && !m || m && !n) b.push(chip(n ? 'Zusammenlegen' : 'Neues Paket', () => rename(n ? data.find((p) => p.id === s.pakete[0]).name : '', (v) => post('zusammen', s, v))));
+  b.push(chip('Links kopieren', () => copy(s)));
   if (n && !m) b.push(chip('Zielordner', () => edit(s.pakete, true)));
   b.push(chip('Entfernen', () => ask('Die Auswahl aus der Liste entfernen? Fertig geladene Dateien bleiben auf der Platte.', 'Entfernen', () => post('entfernen')), 'bad'), chip('Abwählen', () => { clear(); draw(); }));
   $('bar').replaceChildren($('cnt'), ...b);
@@ -102,61 +106,131 @@ function groupRow(g, p) {
   const row = el('div', 'file', b, t, el('span', 'arrow' + (isOpen ? ' up' : ''), icon('down')));
   return isOpen ? [row, el('div', 'files', ...F.map((f) => fileRow(f, p)))] : [row];
 }
+const openFile = new Set(), moreOpts = new Set(), archives = new Map();
+const opt = (ico, text, fn, cls = '') => { const b = el('button', 'opt ' + cls, el('span', 'ic', icon(ico)), text); b.type = 'button'; b.onclick = fn; return b; };
+const one = (p) => ({ pakete: [p.id], dateien: [] }), only = (f) => ({ pakete: [], dateien: [f.id] });
+// Aktion auf einen einzelnen Eintrag; eine laufende Auswahl bleibt dabei bestehen
+const run = async (aktion, sel, wert) => { try { toast((await api('/api/liste', { art, aktion, wert, ...sel })).meldung); } catch (e) { fail(e); } archives.clear(); load(true); };
+function rename(now, fn) { $('n-text').value = now; $('n-ok').onclick = () => { $('p-name').close(); fn($('n-text').value); }; $('p-name').showModal(); $('n-text').select(); }
+$('n-text').onkeydown = (e) => { if (e.key === 'Enter') { e.preventDefault(); $('n-ok').click(); } };
+async function copy(sel) {
+  try {
+    const j = await api('/api/liste', { art, aktion: 'kopieren', ...sel }), text = j.links.join('\n');
+    try { await navigator.clipboard.writeText(text); toast(j.meldung); } catch { $('links').value = text; $('p-add').showModal(); $('links').select(); toast('Bitte mit Strg+C kopieren.'); } // ohne HTTPS sperrt der Browser die Zwischenablage
+  } catch (e) { fail(e); }
+}
+function passwords(sel) {
+  $('w-zip').value = $('w-link').value = ''; $('w-all').checked = false;
+  $('w-ok').onclick = async () => {
+    const zip = $('w-zip').value.trim(), link = $('w-link').value.trim();
+    if (!zip && !link) return toast('Bitte ein Passwort eintragen.', true);
+    try {
+      if (zip && $('w-all').checked) await api('/api/verwaltung', { teil: 'passwoerter', aktion: 'neu', passwort: zip });
+      if (link) await api('/api/liste', { art, aktion: 'linkpasswort', wert: link, ...sel });
+      if (zip) await api('/api/liste', { art, aktion: 'archivpasswort', wert: zip, ...sel });
+      $('p-pass').close(); toast('Passwort gespeichert.'); archives.clear(); load(true);
+    } catch (e) { fail(e); }
+  };
+  $('p-pass').showModal();
+}
+async function pickVariant(f) {
+  try {
+    const { varianten } = await api('/api/varianten?datei=' + f.id);
+    $('v-list').replaceChildren(...varianten.map((v) => { const b = el('button', 'old', v.name); b.setAttribute('aria-pressed', v.name === f.variante); b.onclick = () => { $('p-var').close(); run('variante', only(f), v.id); }; return b; }));
+    if (!varianten.length) $('v-list').append(el('p', 'mu', 'Es gibt nur ein Format.'));
+    $('p-var').showModal();
+  } catch (e) { fail(e); }
+}
+const drop = (what, sel) => ask(what + ' aus der Liste entfernen?' + (art === 'downloads' ? ' Fertig geladene Dateien bleiben auf der Platte.' : ''), 'Entfernen', () => run('entfernen', sel));
+const again = (sel) => ask('Bereits geladene Daten werden gelöscht und neu heruntergeladen.', 'Neu laden', () => run('neu', sel));
+const UNPACK = { RUNNING: 'wird entpackt', SUCCESSFUL: 'entpackt', ERROR_PW: 'Passwort fehlt', ERROR_CRC: 'Archiv beschädigt', ERROR_NOT_ENOUGH_SPACE: 'zu wenig Platz', ERRROR_FILE_NOT_FOUND: 'Archivteil fehlt', ERROR: 'Entpacken fehlgeschlagen' };
 function fileRow(f, p) {
-  const b = el('button', 'ic'), on = pick.pakete.has(p.id) || pick.dateien.has(f.id); mark(b, f, on);
+  const b = el('button', 'ic'), on = pick.pakete.has(p.id) || pick.dateien.has(f.id), isOpen = openFile.has(f.id), s = only(f); mark(b, f, on);
   b.setAttribute('aria-label', f.name + ' auswählen');
   b.onclick = () => toggle([f], p, on);
-  const t = el('span', 't', el('b', '', f.name), el('small', '', [about(f), f.online === 'OFFLINE' ? 'offline' : '', f.hoster].filter(Boolean).join(' · '))); t.title = f.name;
-  return el('div', 'file', b, t);
+  const t = el('button', 't', el('b', '', f.name), el('small', '', [about(f), f.online === 'OFFLINE' ? 'offline' : '', UNPACK[f.entpackt], f.variante, f.hoster].filter(Boolean).join(' · '))); t.title = f.name; t.setAttribute('aria-expanded', isOpen);
+  t.onclick = () => { if (!openFile.delete(f.id)) openFile.add(f.id); draw(); };
+  const row = el('div', 'file', b, t, el('span', 'arrow' + (isOpen ? ' up' : ''), icon('down')));
+  if (!isOpen) return row;
+  const o = art === 'sammler' ? [opt('play', 'Laden', () => run('starten', s), 'go'), f.wahl && opt('film', 'Format', () => pickVariant(f))]
+    : [!f.fertig && opt('bolt', 'Sofort laden', () => run('starten', s), 'go'), !f.fertig && opt(f.an ? 'pause' : 'play', f.an ? 'Überspringen' : 'Laden', () => run(f.an ? 'aus' : 'an', s)), opt('again', 'Neu laden', () => again(s))];
+  o.push(opt('pen', 'Umbenennen', () => rename(f.name, (v) => run('dateiname', s, v))), opt('copy', 'Link kopieren', () => copy(s)), opt('trash', 'Entfernen', () => drop('Diese Datei', s), 'bad'));
+  return el('div', '', row, el('div', 'opts in', ...o.filter(Boolean)));
 }
 // Lange Pfade vorn kürzen, das Ende ist wichtiger
-const brief = (path) => { const s = tidy(path), a = s.split('/').filter(Boolean), small = innerWidth < 600; return s.length > (small ? 16 : 70) && a.length > (small ? 1 : 2) ? '…/' + a.slice(small ? -1 : -2).join('/') : s; };
+const brief = (path) => { const s = tidy(path), a = s.split('/').filter(Boolean), small = innerWidth < 600; return s.length > (small ? 30 : 70) && a.length > 2 ? '…/' + a.slice(-2).join('/') : s; };
+function details(p) {
+  const s = one(p), g = art === 'sammler', files = open.get(p.id), arch = archives.get(p.id) || [];
+  const busy = arch.filter((a) => a.stand !== 'NA'), auto = arch.length && arch.every((a) => a.auto !== false);
+  const to = el('button', 'to', icon('dir'), el('span', '', p.ordner ? brief(p.ordner) : 'Zielordner wählen'), icon('pen')); to.title = p.ordner; to.setAttribute('aria-label', 'Zielordner ändern'); to.onclick = () => edit([p.id], true);
+  const fact = (text, cls = '') => el('span', 'fact ' + cls, text), prio = $('e-prio').querySelector(`[value=${p.prio}]`);
+  const facts = [to, fact(g ? size(p.gesamt) : p.fertig ? 'fertig · ' + size(p.gesamt) : size(p.geladen) + ' von ' + size(p.gesamt)), p.hoster.length && fact(p.hoster.join(', ')), p.prio !== 'DEFAULT' && prio && fact('Priorität: ' + prio.textContent),
+    p.offline && fact(p.offline + ' offline', 'er'), p.status && !p.fertig && fact(p.status), p.von && fact('von ' + p.von), stopMark === p.id && fact('danach anhalten', 'ac'),
+    ...busy.map((a) => fact(a.name + (a.stand === 'RUNNING' ? ' wird entpackt' : ' wartet aufs Entpacken'), 'ac'))];
+  const o = g ? [opt('play', 'Laden', () => run('starten', s), 'go'), opt('dl', 'Nur übernehmen', () => run('uebernehmen', s))]
+    : [!p.fertig && opt('bolt', 'Sofort laden', () => run('starten', s), 'go'), !p.fertig && opt(p.an ? 'pause' : 'play', p.an ? 'Überspringen' : 'Laden', () => run(p.an ? 'aus' : 'an', s)), !p.fertig && opt('again', 'Fortsetzen', () => run('fortsetzen', s)),
+      arch.length && (busy.length ? opt('x', 'Entpacken abbrechen', () => run('abbrechen', s)) : opt('box', 'Entpacken', () => run('entpacken', s)))];
+  o.push(opt('pen', 'Bearbeiten', () => edit([p.id])), opt('key', 'Passwort', () => passwords(s)), opt('copy', 'Links kopieren', () => copy(s)));
+  const m = moreOpts.has(p.id);
+  if (m) o.push(opt('up', 'Nach oben', () => run('hoch', s)), opt('dn', 'Nach unten', () => run('runter', s)), opt('top', 'Ganz nach oben', () => run('anfang', s)), opt('bot', 'Ganz nach unten', () => run('ende', s)),
+    opt('find', 'Online prüfen', () => run('pruefen', s)), p.hoster.length > 1 && opt('split', 'Nach Anbieter teilen', () => run('teilen', s)),
+    arch.length && opt('box', auto ? 'Nicht entpacken' : 'Automatisch entpacken', () => run('auto', s, !auto)),
+    !g && me.admin && opt('flag', stopMark === p.id ? 'Doch weiterladen' : 'Danach anhalten', () => run('stopp', s, stopMark !== p.id)), !g && opt('again', 'Neu laden', () => again(s)));
+  o.push(opt('trash', 'Entfernen', () => drop('Dieses Paket', s), 'bad'), opt(m ? 'up' : 'more', m ? 'Weniger' : 'Mehr', () => { if (!moreOpts.delete(p.id)) moreOpts.add(p.id); draw(); }));
+  return [el('div', 'facts', ...facts.filter(Boolean)), el('div', 'opts', ...o.filter(Boolean)),
+    el('div', 'files', ...(files ? groupParts(files).flatMap((r) => r.datei ? [fileRow(r.datei, p)] : groupRow(r, p)) : [el('p', 'mu', 'Lade Dateien …')]))];
+}
+let stopMark = '';
 function packRow(p) {
   let n = nodes.get(p.id);
   if (!n) {
-    n = { fill: el('i', 'fill'), ic: el('button', 'ic'), name: el('b'), sub: el('small'), dir: el('button', 'to'), go: el('button', 'ic s go', icon('play')), more: el('button', 'ic s', icon('more')), files: el('div', 'files') };
-    n.t = el('button', 't', n.name, n.sub); n.el = el('div', 'pack', el('div', 'pill', n.fill, n.ic, el('div', 'box', n.t, n.dir), n.go, n.more), n.files); n.dir.hidden = n.go.hidden = art !== 'sammler'; nodes.set(p.id, n);
-    n.more.setAttribute('aria-label', 'Paket bearbeiten');
+    n = { fill: el('i', 'fill'), ic: el('button', 'ic'), name: el('b'), sub: el('small'), go: el('button', 'ic s'), more: el('div', 'more') };
+    n.t = el('button', 't', n.name, n.sub); n.arrow = el('span', 'arrow', icon('down')); n.el = el('div', 'pack', el('div', 'pill', n.fill, n.ic, n.t, n.arrow, n.go), n.more); nodes.set(p.id, n);
     n.ic.onclick = () => { if (!pick.pakete.delete(p.id)) pick.pakete.add(p.id); for (const [id, q] of pick.dateien) if (q === p.id) pick.dateien.delete(id); draw(); bar(); };
     n.t.onclick = async () => { if (open.delete(p.id)) return draw(); open.set(p.id, null); draw(); await loadFiles(p.id); draw(); };
-    n.more.onclick = () => edit([p.id]);
-    n.dir.onclick = () => edit([p.id], true);
-    n.go.onclick = async () => {
-      n.go.disabled = true;
-      try { toast((await api('/api/liste', { art: 'sammler', aktion: 'starten', pakete: [p.id] })).meldung); } catch (e) { fail(e); }
-      n.go.disabled = false; load(true);
-    };
+    n.arrow.onclick = n.t.onclick;
   }
-  mark(n.ic, p, pick.pakete.has(p.id)); n.ic.setAttribute('aria-label', p.name + ' auswählen'); n.go.title = 'In die Downloads verschieben und laden'; n.go.setAttribute('aria-label', p.name + ' in die Downloads verschieben und laden');
-  n.fill.style.width = p.fertig || !p.gesamt ? '0' : Math.min(100, p.geladen / p.gesamt * 100) + '%';
-  n.name.textContent = n.t.title = p.name; n.sub.textContent = [p.dateien + (p.dateien === 1 ? ' Datei' : ' Dateien'), about(p), p.offline ? p.offline + ' offline' : '', p.hoster.join(', ')].filter(Boolean).join(' · ');
-  const to = p.ordner ? (innerWidth < 600 ? '' : 'Ziel: ') + brief(p.ordner) : 'Zielordner wählen'; if (n.dir.dataset.to !== to) { n.dir.dataset.to = to; n.dir.replaceChildren(el('span', '', to), icon('pen')); } n.dir.title = p.ordner + ' – Ordner ändern'; n.dir.setAttribute('aria-label', to + ', ändern');
-  const isOpen = open.has(p.id), files = open.get(p.id); n.el.classList.toggle('open', isOpen); n.t.setAttribute('aria-expanded', isOpen); n.files.hidden = !isOpen;
-  if (isOpen) n.files.replaceChildren(...(files ? groupParts(files).flatMap((r) => r.datei ? [fileRow(r.datei, p)] : groupRow(r, p)) : [el('p', 'mu', 'Lade Dateien …')]));
+  mark(n.ic, p, pick.pakete.has(p.id)); n.ic.setAttribute('aria-label', p.name + ' auswählen');
+  const [ico, text, what] = art === 'sammler' ? ['play', 'in die Downloads verschieben und laden', 'starten'] : p.an ? ['pause', 'überspringen', 'aus'] : ['play', 'laden', 'an'];
+  n.go.hidden = art === 'downloads' && p.fertig;
+  if (n.go.dataset.k !== what) { n.go.dataset.k = what; n.go.className = 'ic s' + (ico === 'play' ? ' go' : ''); n.go.replaceChildren(icon(ico)); }
+  n.go.title = text; n.go.setAttribute('aria-label', p.name + ' ' + text);
+  n.go.onclick = async () => { n.go.disabled = true; await run(what, one(p)); n.go.disabled = false; };
+  n.fill.style.width = p.fertig || !p.gesamt || art === 'sammler' ? '0' : Math.min(100, p.geladen / p.gesamt * 100) + '%';
+  n.name.textContent = n.t.title = p.name;
+  n.sub.textContent = [p.dateien + (p.dateien === 1 ? ' Datei' : ' Dateien'), about(p), p.offline ? p.offline + ' offline' : '', art === 'sammler' && p.ordner ? '→ ' + tidy(p.ordner).split('/').at(-1) : '', p.von].filter(Boolean).join(' · ');
+  const isOpen = open.has(p.id); n.el.classList.toggle('open', isOpen); n.t.setAttribute('aria-expanded', isOpen); n.arrow.classList.toggle('up', isOpen); n.more.hidden = !isOpen;
+  if (isOpen) { const has = n.more.contains(document.activeElement) && document.activeElement.textContent, kids = details(p); n.more.replaceChildren(...kids); if (has) [...n.more.querySelectorAll('button')].find((b) => b.textContent === has)?.focus({ preventScroll: true }); }
   return n.el;
 }
 function draw() {
   const q = $('q').value.trim().toLowerCase(), test = FILTER[art].find((f) => f[0] === filter)[2];
   const items = data.filter((p) => test(p) && (!q || p.name.toLowerCase().includes(q))).map(packRow);
-  if (!items.length) items.push(el('div', 'pill', el('span', 'ic', icon(art === 'sammler' ? 'link' : 'dl')), el('span', 't', el('b', '', data.length ? 'Nichts gefunden' : art === 'sammler' ? 'Keine Links' : 'Keine Downloads'), el('small', '', data.length ? 'Filter oder Suche ändern.' : 'Die Liste ist leer.'))));
+  if (!items.length) items.push(el('div', 'pill whole', el('span', 'ic', icon(art === 'sammler' ? 'link' : 'dl')), el('span', 't', el('b', '', data.length ? 'Nichts gefunden' : art === 'sammler' ? 'Keine Links' : 'Keine Downloads'), el('small', '', data.length ? 'Filter oder Suche ändern.' : 'Die Liste ist leer.'))));
   const L = $('list'); if (items.length !== L.children.length || items.some((e, i) => e !== L.children[i])) L.replaceChildren(...items);
 }
 function tabs() {
   const T = FILTER[art].length > 1 ? FILTER[art].map(([id, name]) => { const b = chip(name, () => { filter = id; tabs(); draw(); }); b.setAttribute('aria-pressed', filter === id); return b; }) : [];
-  if (art === 'downloads') T.push(chip('Fertige entfernen', () => ask('Alle fertigen Einträge aus der Liste entfernen? Die Dateien bleiben auf der Platte.', 'Entfernen', () => post('aufraeumen', {}))));
-  else T.push(chip('Alle laden', () => data.length && post('starten', { pakete: data.map((p) => p.id) }), 'go'), chip('Liste leeren', () => ask('Alle Links aus dem Linksammler entfernen?', 'Leeren', () => post('leeren', {}))));
+  if (art === 'downloads') T.push(chip('Fertige entfernen', () => ask('Alle hier sichtbaren fertigen Einträge aus der Liste entfernen? Die Dateien bleiben auf der Platte.', 'Entfernen', () => post('aufraeumen', {}))));
+  else T.push(chip('Alle laden', () => data.length && post('starten', { pakete: data.map((p) => p.id) }), 'go'), chip('Offline entfernen', () => post('offline', {})), chip('Liste leeren', () => ask(me.admin && !seeAll() ? 'Deine Links aus dem Linksammler entfernen?' : 'Alle Links aus dem Linksammler entfernen?', 'Leeren', () => post('leeren', {}))));
   $('tabs').replaceChildren(...T);
 }
-async function loadFiles(id) { const a = art; try { const j = await api('/api/dateien?art=' + a + '&paket=' + id); if (a === art && open.has(id)) open.set(id, j.dateien); } catch (e) { fail(e); } }
-let busy = false, stop = false;
+async function loadFiles(id) {
+  const a = art;
+  try { const j = await api('/api/dateien?art=' + a + '&paket=' + id); if (a === art && open.has(id)) open.set(id, j.dateien); } catch (e) { fail(e); open.delete(id); return; }
+  if (archives.has(id) && loads % 4) return; // Entpacken ändert sich seltener
+  try { const j = await api('/api/archive?art=' + a + '&paket=' + id); if (a === art) archives.set(id, j.archive); } catch { archives.set(id, []); }
+}
+let busy = false, stop = false, loads = 0;
 async function load(force) {
   if (busy && !force || document.hidden) return;
   if (!remember('code')) { $('sub').textContent = 'Bitte auf der Startseite den Kopplungscode eintragen'; return; }
-  const my = ++seq, a = art; busy = true;
+  const my = ++seq, a = art; busy = true; loads++;
   try {
     const j = await api('/api/liste?art=' + a); if (my !== seq || a !== art) return;
-    data = j.pakete; const ids = new Set(data.map((p) => p.id));
-    for (const m of [open, nodes]) for (const id of m.keys()) if (!ids.has(id)) m.delete(id);
+    data = j.pakete; stopMark = ''; if (j.stopp) for (const [id, f] of open) if (f?.some((x) => x.id === String(j.stopp))) stopMark = id;
+    const ids = new Set(data.map((p) => p.id));
+    for (const m of [open, nodes, archives]) for (const id of m.keys()) if (!ids.has(id)) m.delete(id);
     for (const id of pick.pakete) if (!ids.has(id)) pick.pakete.delete(id);
     for (const [id, p] of pick.dateien) if (!ids.has(p)) pick.dateien.delete(id);
     await Promise.all([...open.keys()].slice(0, 8).map(loadFiles)); if (my !== seq || a !== art) return;
@@ -167,13 +241,13 @@ async function load(force) {
   finally { if (my === seq) busy = false; }
 }
 function show() {
-  art = location.hash === '#sammler' ? 'sammler' : 'downloads'; filter = 'alle'; data = []; open.clear(); parts.clear(); nodes.clear(); clear();
+  const [name, wanted] = location.hash.slice(1).split('=');
+  art = name === 'sammler' ? 'sammler' : 'downloads'; filter = 'alle'; data = []; open.clear(); parts.clear(); nodes.clear(); archives.clear(); openFile.clear(); moreOpts.clear(); clear();
+  if (/^\d+$/.test(wanted || '')) open.set(wanted, null);
   $('title').textContent = document.title = art === 'sammler' ? 'Linksammler' : 'Downloads'; $('list').replaceChildren(); tabs(); load(true);
 }
 $('q').oninput = draw;
-$('send').onclick = async () => { try { toast((await api('/api/add', { urls: $('links').value })).meldung); $('links').value = ''; $('p-add').close(); location.hash = 'sammler'; } catch (e) { fail(e); } };
-$('set').onclick = async () => { try { const s = await api('/api/einstellungen'); $('s-many').value = s.gleichzeitig; $('s-host').value = s.je_hoster; $('s-on').checked = s.bremse; $('s-lim').value = s.tempo || 1; $('p-set').showModal(); } catch (e) { fail(e); } };
-$('s-save').onclick = async () => { try { toast((await api('/api/einstellungen', { gleichzeitig: $('s-many').value, je_hoster: $('s-host').value, bremse: $('s-on').checked, tempo: $('s-lim').value })).meldung); $('p-set').close(); } catch (e) { fail(e); } };
+$('send').onclick = async () => { try { toast((await api('/api/add', { urls: $('links').value, package: $('l-name').value, passwords: $('l-pass').value })).meldung); $('links').value = $('l-name').value = $('l-pass').value = ''; $('p-add').close(); location.hash = 'sammler'; } catch (e) { fail(e); } };
 addEventListener('hashchange', show);
-ready.then(() => { show(); setInterval(() => stop || load(), 3000); });
+ready.then(() => { viewSwitch($('view'), show); show(); setInterval(() => stop || load(), 3000); });
 </script></body></html>

@@ -21,12 +21,15 @@ class Overview:
                 self.history.append(0)
             time.sleep(STEP)
 
-    def data(self):
+    def data(self, owners, me, everything):
         state = str(call("/downloadcontroller/getCurrentState") or "")
         speed = int(call("/downloadcontroller/getSpeedInBps") or 0)
         packages = call("/downloadsV2/queryPackages", {
             "bytesLoaded": True, "bytesTotal": True, "childCount": True, "enabled": True, "eta": True,
             "finished": True, "running": True, "speed": True, "status": True, "maxResults": -1, "startAt": 0}) or []
+        view = owners.scope("downloadsV2", me, everything)
+        if view is not None:
+            packages = [p for p in packages if p.get("uuid") in view]
         rows, left = [], 0
         for p in packages:
             total, loaded = max(p.get("bytesTotal") or 0, 0), max(p.get("bytesLoaded") or 0, 0)
@@ -37,19 +40,22 @@ class Overview:
                          "dateien": p.get("childCount") or 0, "fertig": done, "an": on, "laeuft": bool(p.get("running")),
                          "tempo": max(p.get("speed") or 0, 0), "status": p.get("status") or ""})
         rows.sort(key=lambda r: (not r["laeuft"], r["fertig"], not r["an"]))  # behaelt sonst die Reihenfolge
-        folder = waechter.default_folder()
+        folder = me.base() or waechter.default_folder()
+        own_speed = speed if view is None else sum(r["tempo"] for r in rows)
         try:
-            free = shutil.disk_usage(folder).free
+            free = shutil.disk_usage(folder if os.path.isdir(folder) else waechter.default_folder()).free
         except OSError:
             free = None
         return {"ok": True, "zustand": state, "tempo": speed, "verlauf": list(self.history), "frei": free, "ordner": folder,
-                "rest": round(left / speed) if speed and left else None,
+                "rest": round(left / own_speed) if own_speed and left else None,
                 "aktiv": sum(r["laeuft"] for r in rows),
                 "wartend": sum(r["an"] and not r["fertig"] and not r["laeuft"] for r in rows),
                 "fertig": sum(r["fertig"] for r in rows), "anzahl": len(rows), "pakete": rows[:SHOWN]}
 
-    def act(self, data):
+    def act(self, data, owners, me, everything):
         action = data.get("aktion")
+        if action in ("start", "pause"):
+            me.need_admin()
         if action == "start":
             if "PAUSE" in str(call("/downloadcontroller/getCurrentState") or ""):
                 call("/downloadcontroller/pause", False)
@@ -63,6 +69,6 @@ class Overview:
             if not pid.isdigit():
                 raise WatchError("Unbekanntes Paket.")
             on = data.get("an") is True
-            call("/downloadsV2/setEnabled", on, [], [int(pid)])
+            call("/downloadsV2/setEnabled", on, *owners.pick("downloadsV2", me, everything, [], [int(pid)]))
             return "Paket wird geladen." if on else "Paket wird übersprungen."
         raise WatchError("Ungültige Anfrage.")

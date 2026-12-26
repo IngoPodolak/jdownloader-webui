@@ -1,29 +1,32 @@
 #!/usr/bin/env python3
 """Link-Bruecke: nimmt Links aus dem Heimnetz an und reicht sie an JDownloader weiter.
 
-/api/*            nur mit Kopplungscode (Erweiterung, Lesezeichen)
+/api/*            nur mit Kopplungscode; jeder Benutzer hat seinen eigenen (siehe benutzer.py, besitz.py)
 /jd/*, /          Oberflaeche und Startseite, nur nach Anmeldung mit Home Assistant (siehe anmeldung.py)
 /api/ping         beweist der Erweiterung, dass sie mit der richtigen Bruecke spricht
 /api/waechter     Links regelmaessig auf neue Dateien pruefen (siehe waechter.py)
 /flash/*, jdcheck klassisches Click'n'Load ohne Code, nur im Heimnetz; JDownloader fragt je Webseite nach
 """
-import hashlib, hmac, html, io, ipaddress, json, os, re, secrets, socket, sys, threading, time, zipfile
+import hashlib, hmac, html, io, ipaddress, json, os, re, socket, sys, threading, time, zipfile
 import http.client
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
-from urllib.parse import parse_qs, urlencode, urlsplit
+from urllib.parse import parse_qs, urlsplit
 
 import anmeldung
+import benutzer
+import besitz
 import captcha
+import hintergrund
 import listen
 import ordner
 import uebersicht
+import verwaltung
 import waechter
 
 HERE = Path(__file__).resolve().parent
 PORT = int(os.environ.get("LB_PORT", "9667"))
 JD = ("127.0.0.1", int(os.environ.get("LB_JD_PORT", "9666")))
-CODE_FILE = Path(os.environ.get("LB_CODE_FILE", "/config/linkbruecke_code"))
 OPTIONS = Path(os.environ.get("LB_OPTIONS", "/data/options.json"))
 WAIT = float(os.environ.get("LB_WAIT", "15"))
 MAX_BODY = 8 * 1024 * 1024
@@ -32,21 +35,6 @@ MAX_FAILS, FAIL_WINDOW = 10, 600  # Fehlversuche je Absender in Sekunden
 TRUSTED = "jdownloader-webui.local"
 NATIVE = {"/jdcheck.js", "/jdcheckjson", "/crossdomain.xml", "/flash", "/flash/",
           "/flash/add", "/flash/addcrypted", "/flash/addcrypted2"}
-
-
-def load_code():
-    try:
-        code = CODE_FILE.read_text().strip()
-        if len(code) >= 12:
-            return code
-    except OSError:
-        pass
-    raw = "".join(secrets.choice("abcdefghjkmnpqrstuvwxyz23456789") for _ in range(16))
-    code = "-".join(raw[i:i + 4] for i in range(0, 16, 4))
-    fd = os.open(CODE_FILE, os.O_WRONLY | os.O_CREAT | os.O_TRUNC, 0o600)
-    with os.fdopen(fd, "w") as f:
-        f.write(code + "\n")
-    return code
 
 
 def native_enabled():
@@ -166,20 +154,24 @@ class Handler(BaseHTTPRequestHandler):
         proxied = any(self.headers.get(h) for h in ("Cf-Connecting-Ip", "Cf-Ray", "X-Forwarded-For", "Forwarded"))
         return proxied or not is_local_name(self.headers.get("Host"))
 
+    def who(self):
+        """Benutzer zum mitgeschickten Kopplungscode; None bei falschem Code oder zu vielen Versuchen."""
+        sender = self.headers.get("Cf-Connecting-Ip") or self.client_address[0]
+        if self.server.limit.blocked(sender):
+            return None, 429, "Zu viele falsche Codes. Bitte in 10 Minuten erneut versuchen."
+        me = self.server.users.by_code(self.headers.get("X-Kopplungscode") or "")
+        if me:
+            return me, 200, ""
+        self.server.limit.add(sender)
+        return None, 401, "Kopplungscode stimmt nicht."
+
     def authorized(self):
         """Prueft den Code und beantwortet die Anfrage bei Fehler gleich selbst."""
-        who = self.headers.get("Cf-Connecting-Ip") or self.client_address[0]
-        if self.server.limit.blocked(who):
+        me, status, text = self.who()
+        if not me:
             self.close_connection = True
-            self.send(429, {"ok": False, "meldung": "Zu viele falsche Codes. Bitte in 10 Minuten erneut versuchen."})
-            return False
-        got = (self.headers.get("X-Kopplungscode") or "").strip().lower()
-        if hmac.compare_digest(got.encode(), self.server.code.encode()):
-            return True
-        self.server.limit.add(who)
-        self.close_connection = True
-        self.send(401, {"ok": False, "meldung": "Kopplungscode stimmt nicht."})
-        return False
+            self.send(status, {"ok": False, "meldung": text})
+        return me
 
     def base(self):
         host = self.headers.get("Host") or ""
@@ -196,7 +188,8 @@ class Handler(BaseHTTPRequestHandler):
         self.end_headers()
 
     def signed_in(self):
-        return bool(anmeldung.ha_url()) and self.server.login.valid(self.headers)
+        """Mit Home Assistant angemeldeter Benutzer oder None."""
+        return self.server.users.by_id(self.server.login.user_id(self.headers)) if anmeldung.ha_url() else None
 
     def ask_login(self, wanted):
         target, state = self.server.login.start(self.base(), wanted)
@@ -213,7 +206,11 @@ class Handler(BaseHTTPRequestHandler):
         if not anmeldung.ha_url():
             return self.notice(403, "Für die Oberfläche bitte zuerst in den App-Optionen die Adresse von Home Assistant (ha_url) eintragen.")
         websocket = (self.headers.get("Upgrade") or "").lower() == "websocket"
-        if not self.signed_in():
+        me = self.signed_in()
+        if me and not me.admin:
+            self.close_connection = True
+            return self.notice(403, "Die JDownloader-Oberfläche können nur Administratoren öffnen.")
+        if not me:
             self.close_connection = True
             if websocket or self.command != "GET" or urlsplit(self.path).path != "/jd/":
                 return self.send(401, "Nicht angemeldet.", "text/plain; charset=utf-8")
@@ -256,20 +253,29 @@ class Handler(BaseHTTPRequestHandler):
                 return self.redirect("/")
             q = parse_qs(urlsplit(self.path).query)
             try:
-                session, page = self.server.login.finish(
+                session, page, user = self.server.login.finish(
                     self.base(), self.headers, q.get("code", [""])[0], q.get("state", [""])[0])
             except anmeldung.LoginError as e:
                 return self.notice(403, str(e))
+            self.server.users.signed_in(user["id"], user["name"], user["admin"])
+            if page in ("/jd/", "/waechter") and not user["admin"]:
+                page = "/"
             return self.redirect(page, (anmeldung.COOKIE, session, anmeldung.DAYS * 86400), (anmeldung.STATE, "", 0))
         if path == "/abmelden":
             return self._logout()
         if path == "/api/ich":
-            ok = self.signed_in()
-            return self.send(200, {"angemeldet": ok, "anmeldung": bool(anmeldung.ha_url()),
-                                   "code": self.server.code if ok else ""})
-        if path in ("/", "/waechter", "/listen") and anmeldung.ha_url() and not self.signed_in():
+            me = self.signed_in()
+            answer = {"angemeldet": bool(me), "anmeldung": bool(anmeldung.ha_url()), "code": self.server.users.code_of(me) if me else ""}
+            if not me and self.headers.get("X-Kopplungscode"):
+                me = self.who()[0]
+            if me:
+                answer.update(name=me.name, admin=me.admin, id=me.id, ordner=me.base())
+            return self.send(200, answer)
+        if path in ("/", "/waechter", "/listen", "/verwaltung") and anmeldung.ha_url() and not self.signed_in():
             return self.ask_login(path)
-        if path in ("/", "/senden", "/waechter", "/listen"):
+        if path == "/waechter" and anmeldung.ha_url() and not self.signed_in().admin:
+            return self.notice(403, "Den Link-Wächter können nur Administratoren öffnen.")
+        if path in ("/", "/senden", "/waechter", "/listen", "/verwaltung"):
             page = "index.html" if path == "/" else path[1:] + ".html"
             return self.send(200, (HERE / page).read_bytes(), "text/html; charset=utf-8")
         if path in ("/design.css", "/design.js", "/app.js", "/teile.js", "/captcha.js"):
@@ -286,32 +292,25 @@ class Handler(BaseHTTPRequestHandler):
             nonce = parse_qs(urlsplit(self.path).query).get("n", [""])[0]
             if not re.fullmatch(r"[0-9a-f]{32}", nonce):
                 return self.send(400, {"ok": False})
-            proof = hmac.new(self.server.code.encode(), b"ping:" + nonce.encode(), hashlib.sha256).hexdigest()
-            return self.send(200, {"ok": True, "beweis": proof})
-        if path in ("/api/liste", "/api/dateien", "/api/einstellungen", "/api/ordner", "/api/captcha"):
-            if not self.authorized():
-                return
-            q = parse_qs(urlsplit(self.path).query)
-            art = q.get("art", [""])[0]
-            if path == "/api/captcha":
-                return self.watch(lambda w: captcha.detail(q["id"][0]) if q.get("id") else captcha.listing())
-            if path == "/api/ordner":
-                return self.watch(lambda w: ordner.children(q["pfad"][0]) if q.get("pfad") else ordner.listing())
-            if path == "/api/liste":
-                return self.watch(lambda w: listen.packages(art))
-            if path == "/api/dateien":
-                return self.watch(lambda w: listen.files(art, q.get("paket", [""])[0]))
-            return self.watch(lambda w: listen.settings())
-        if path == "/api/uebersicht":
-            if not self.authorized():
-                return
-            return self.watch(lambda w: self.server.overview.data())
-        if path in ("/api/waechter", "/api/waechter/vorschlaege"):
-            if not self.authorized():
-                return
-            if path == "/api/waechter":
-                return self.send(200, self.server.watcher.listing())
-            return self.watch(lambda w: {"ok": True, "links": w.suggestions()})
+            proofs = [hmac.new(c.encode(), b"ping:" + nonce.encode(), hashlib.sha256).hexdigest() for c in self.server.users.codes()]
+            return self.send(200, {"ok": True, "beweis": proofs[0], "beweise": proofs})
+        q = {k: v[0] for k, v in parse_qs(urlsplit(self.path).query).items()}
+        art, package, everything, owners = q.get("art", ""), q.get("paket", ""), q.get("alle") == "1", self.server.owners
+        reads = {
+            "/api/liste": lambda me: listen.packages(art, owners, me, everything),
+            "/api/dateien": lambda me: listen.files(art, package, owners, me, everything),
+            "/api/archive": lambda me: listen.archives(art, package, owners, me, everything),
+            "/api/varianten": lambda me: listen.variants(q.get("datei", ""), owners, me, everything),
+            "/api/ordner": lambda me: ordner.children(me, q["pfad"]) if q.get("pfad") else ordner.listing(me),
+            "/api/captcha": lambda me: captcha.detail(q["id"], owners, me) if q.get("id") else captcha.listing(owners, me, everything),
+            "/api/uebersicht": lambda me: self.server.overview.data(owners, me, everything),
+            "/api/verwaltung": lambda me: verwaltung.read(q.get("teil"), self.server, me),
+            "/api/waechter": lambda me: me.need_admin() or self.server.watcher.listing(),
+            "/api/waechter/vorschlaege": lambda me: me.need_admin() or {"ok": True, "links": self.server.watcher.suggestions()},
+        }
+        if path in reads:
+            me = self.authorized()
+            return me and self.answer(lambda: reads[path](me))
         if path == "/api/status":
             if not self.authorized():
                 return
@@ -334,10 +333,11 @@ class Handler(BaseHTTPRequestHandler):
             return self.native("POST")
         if path.startswith("/jd/"):
             return self.surface()
-        if path not in ("/api/add", "/api/cnl", "/api/waechter", "/api/uebersicht", "/api/liste", "/api/einstellungen", "/api/ordner", "/api/captcha"):
+        if path not in ("/api/add", "/api/cnl", "/api/waechter", "/api/uebersicht", "/api/liste", "/api/ordner", "/api/captcha", "/api/verwaltung"):
             self.close_connection = True
             return self.send(404, {"ok": False, "meldung": "Nicht gefunden."})
-        if not self.authorized():
+        me = self.authorized()
+        if not me:
             return
         raw = self.body()
         try:
@@ -345,51 +345,39 @@ class Handler(BaseHTTPRequestHandler):
             assert isinstance(data, dict)
         except (ValueError, AssertionError):
             return self.send(400, {"ok": False, "meldung": "Ungültige Anfrage."})
-        if path in ("/api/liste", "/api/einstellungen", "/api/ordner", "/api/captcha"):
-            action = {"/api/liste": listen.act, "/api/ordner": ordner.favorite, "/api/captcha": captcha.act}.get(path, listen.save_settings)
-            return self.watch(lambda w: {"ok": True, "meldung": action(data)})
-        if path == "/api/uebersicht":
-            return self.watch(lambda w: {"ok": True, "meldung": self.server.overview.act(data)})
-        if path == "/api/waechter":
-            actions = {"speichern": lambda w: w.store(data), "loeschen": lambda w: w.delete(data.get("id")),
-                       "pruefen": lambda w: w.check_now(data.get("id"))}
-            action = actions.get(str(data.get("aktion")))
-            if not action:
+        everything, owners = parse_qs(urlsplit(self.path).query).get("alle") == ["1"], self.server.owners
+        w = self.server.watcher
+        guard = {"speichern": lambda: w.store(data), "loeschen": lambda: w.delete(data.get("id")), "pruefen": lambda: w.check_now(data.get("id"))}
+        acts = {
+            "/api/liste": lambda: listen.act(data, owners, me, everything),
+            "/api/ordner": lambda: ordner.favorite(me, data),
+            "/api/captcha": lambda: captcha.act(data, owners, me),
+            "/api/uebersicht": lambda: self.server.overview.act(data, owners, me, everything),
+            "/api/verwaltung": lambda: verwaltung.act(data, self.server, me),
+            "/api/waechter": lambda: me.need_admin() or guard[str(data.get("aktion"))](),
+        }
+        if path in acts:
+            if path == "/api/waechter" and str(data.get("aktion")) not in guard:
                 return self.send(400, {"ok": False, "meldung": "Ungültige Anfrage."})
-            return self.watch(lambda w: {"ok": True, "meldung": action(w)})
-        fields = {}
-        for key in ("source", "package", "passwords"):
-            if isinstance(data.get(key), str) and data[key]:
-                fields[key] = data[key]
+
+            def run():
+                result = acts[path]()
+                return {"ok": True, **(result if isinstance(result, dict) else {"meldung": result})}
+            return self.answer(run)
+        links = None
         if path == "/api/add":
             links = clean_links(data.get("urls"))
             if not links:
                 return self.send(400, {"ok": False, "meldung": "Keine Links gefunden."})
-            fields["urls"] = "\r\n".join(links)
-            target, text = "/flash/add", f"{len(links)} Link(s) an JDownloader gesendet."
-        else:
-            for key in ("crypted", "jk", "k"):
-                if isinstance(data.get(key), str) and data[key]:
-                    fields[key] = data[key]
-            if "crypted" not in fields:
-                return self.send(400, {"ok": False, "meldung": "Click'n'Load-Daten unvollständig."})
-            target = "/flash/addcrypted2" if ("jk" in fields or "k" in fields) else "/flash/addcrypted"
-            text = "Click'n'Load an JDownloader gesendet."
-        try:
-            _, _, answer = to_jd("POST", target, urlencode(fields), {
-                "Content-Type": "application/x-www-form-urlencoded",
-                "Referer": f"http://{TRUSTED}/", "User-Agent": "Link-Bruecke"})
-        except socket.timeout:
-            return self.send(202, {"ok": True, "meldung": "Bitte in der JDownloader-Oberfläche einmal auf Erlauben klicken."})
-        except (OSError, http.client.HTTPException):
-            return self.send(503, {"ok": False, "meldung": "JDownloader antwortet nicht. Läuft er schon?"})
-        if answer.strip().lower().startswith(b"failed"):
-            return self.send(502, {"ok": False, "meldung": "JDownloader hat die Links abgelehnt."})
-        self.send(200, {"ok": True, "meldung": text})
+        elif not isinstance(data.get("crypted"), str) or not data["crypted"].strip():
+            return self.send(400, {"ok": False, "meldung": "Click'n'Load-Daten unvollständig."})
+        self.answer(lambda: {"ok": True, "meldung": listen.add(data, links, owners, me)})
 
-    def watch(self, action):
+    def answer(self, action):
         try:
-            return self.send(200, action(self.server.watcher))
+            return self.send(200, action())
+        except benutzer.Forbidden as e:
+            return self.send(403, {"ok": False, "meldung": str(e)})
         except waechter.WatchError as e:
             return self.send(400, {"ok": False, "meldung": str(e)})
         except waechter.Unreachable:
@@ -432,12 +420,14 @@ class Handler(BaseHTTPRequestHandler):
 def main():
     srv = ThreadingHTTPServer(("0.0.0.0", PORT), Handler)
     srv.daemon_threads = True
-    srv.code = load_code()
+    srv.users = benutzer.Users()
+    srv.owners = besitz.Owners(srv.users)
     srv.limit = FailLimit()
     srv.login = anmeldung.Login()
     srv.watcher = waechter.start()
     srv.overview = uebersicht.Overview()
-    print(f"Link-Bruecke bereit auf Port {PORT}. Kopplungscode: {srv.code}", flush=True)
+    srv.background = hintergrund.Background(srv.users, srv.owners)
+    print(f"Link-Bruecke bereit auf Port {PORT}. Kopplungscode: {srv.users.code}", flush=True)
     srv.serve_forever()
 
 

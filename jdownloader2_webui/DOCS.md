@@ -14,7 +14,7 @@ läuft im Browser und ist direkt in Home Assistant eingebunden
 | `dark_mode` | Dunkles Design der Oberfläche |
 | `click_n_load` | Klassisches Click'n'Load ohne Kopplungscode annehmen (JDownloader fragt je Webseite nach) |
 | `ha_url` | Adresse von Home Assistant, wie du sie im Browser aufrufst, z. B. `https://ha.example.com`. Schaltet auf Port 9667 die Anmeldung mit dem Home-Assistant-Konto und die JDownloader-Oberfläche unter `/jd/` ein |
-| `only_admins` | Nur Administratoren von Home Assistant dürfen sich dort anmelden |
+| `only_admins` | Nur Administratoren von Home Assistant dürfen sich dort anmelden. Ausschalten, damit jeder Benutzer seine eigene Liste bekommt |
 | `myjd_email` / `myjd_password` | MyJDownloader-Konto (leer lassen, wenn nicht genutzt) |
 | `myjd_device_name` | Gerätename in MyJDownloader |
 
@@ -28,7 +28,8 @@ Ersatz für die eingestellte MyJDownloader-Erweiterung, ohne Cloud-Konto. Im Hei
 3. **Click'n'Load ohne Erweiterung** über einen Windows-Befehl.
 
 Der nötige **Kopplungscode** steht im Protokoll der App. Für einen neuen Code die Datei
-`linkbruecke_code` im Konfigurationsordner löschen und die App neu starten.
+`linkbruecke_code` im Konfigurationsordner löschen und die App neu starten, oder unter
+**Verwaltung → Benutzer** einen neuen Code erstellen.
 
 ### Von unterwegs
 
@@ -43,6 +44,24 @@ Home-Assistant-Konto (gilt 14 Tage je Browser). Um alle Anmeldungen zu beenden, 
 
 Links senden geht von außen nur mit Kopplungscode. Click'n'Load ohne Erweiterung (Weg 3) ist dort
 gesperrt. Nach 10 falschen Codes wird der Absender 10 Minuten gebremst.
+
+## Mehrere Benutzer
+
+Mit `ha_url` und ausgeschaltetem `only_admins` kann sich jeder Benutzer von Home Assistant anmelden.
+JDownloader selbst kennt nur eine Liste; die App merkt sich je Link, wer ihn hinzugefügt hat.
+
+- **Benutzer** sehen nur ihre eigenen Links, Downloads und Captchas und laden nur in ihren Ordner
+  (Standard: `<Downloadordner>/<Name>`). Sie dürfen Passwörter zur gemeinsamen Liste hinzufügen.
+- **Administratoren** schalten zwischen „Meine“ und „Alle“ um. „Meine“ enthält auch alles ohne
+  bekannten Besitzer, z. B. Links aus der JDownloader-Oberfläche. Nur sie sehen Verwaltung,
+  Link-Wächter und die JDownloader-Oberfläche.
+- Jeder Benutzer hat einen **eigenen Kopplungscode**. Der erste Administrator, der sich anmeldet,
+  übernimmt den bisherigen Code aus dem Protokoll.
+- Geänderte Rechte in Home Assistant gelten nach der nächsten Anmeldung. Wer keinen Zugang mehr
+  haben soll, wird zusätzlich unter **Verwaltung → Benutzer** entfernt.
+
+Die Trennung gilt für die Webseite und die Erweiterung. Accounts, Tempo und Einstellungen sind gemeinsam,
+und wer die Ordner anders erreicht (z. B. über Samba), sieht dort alle Dateien.
 
 ## Link-Wächter
 

@@ -3,7 +3,7 @@ document.body.insertAdjacentHTML('afterbegin', `<svg hidden><defs>
 <symbol id="i-dl" viewBox="0 0 24 24"><path d="M12 4v11m0 0-4.5-4.5M12 15l4.5-4.5M5 20h14"/></symbol><symbol id="i-open" viewBox="0 0 24 24"><path d="M4 5h16v14H4zM4 9h16"/></symbol>
 <symbol id="i-puzzle" viewBox="0 0 24 24"><path d="M9 4h4v3a2 2 0 1 0 4 0h3v5h-3a2 2 0 1 0 0 4h3v4H4V9h3a2 2 0 1 0 2-2z"/></symbol><symbol id="i-book" viewBox="0 0 24 24"><path d="M7 4h10v16l-5-4-5 4z"/></symbol>
 <symbol id="i-link" viewBox="0 0 24 24"><path d="M10 14a4 4 0 0 0 6 0l3-3a4 4 0 0 0-6-6l-1 1M14 10a4 4 0 0 0-6 0l-3 3a4 4 0 0 0 6 6l1-1"/></symbol><symbol id="i-key" viewBox="0 0 24 24"><path d="M8 15a4 4 0 1 1 3.5-6H21v4h-3v3h-3v-3h-3.5A4 4 0 0 1 8 15z"/></symbol>
-<symbol id="i-pause" viewBox="0 0 24 24"><path d="M9 5v14M15 5v14"/></symbol><symbol id="i-pen" viewBox="0 0 24 24"><path d="M4 20l1-4L16.5 4.5l3 3L8 19z"/></symbol><symbol id="i-play" viewBox="0 0 24 24"><path d="M7 5l12 7-12 7z"/></symbol><symbol id="i-check" viewBox="0 0 24 24"><path d="M5 13l4 4L19 7"/></symbol>
+<symbol id="i-dir" viewBox="0 0 24 24"><path d="M3 6h6l2 2h10v11H3z"/></symbol><symbol id="i-copy" viewBox="0 0 24 24"><path d="M9 9h11v11H9zM5 15H4V4h11v1"/></symbol><symbol id="i-up" viewBox="0 0 24 24"><path d="M12 19V6M6 12l6-6 6 6"/></symbol><symbol id="i-dn" viewBox="0 0 24 24"><path d="M12 5v13M6 12l6 6 6-6"/></symbol><symbol id="i-top" viewBox="0 0 24 24"><path d="M12 20V9M7 13l5-5 5 5M5 4h14"/></symbol><symbol id="i-bot" viewBox="0 0 24 24"><path d="M12 4v11M7 11l5 5 5-5M5 20h14"/></symbol><symbol id="i-split" viewBox="0 0 24 24"><path d="M12 20v-7M12 13L6 7M12 13l6-6M6 12V6h6M18 12V6h-6"/></symbol><symbol id="i-box" viewBox="0 0 24 24"><path d="M4 7l8-4 8 4v10l-8 4-8-4zM4 7l8 4 8-4M12 11v10"/></symbol><symbol id="i-user" viewBox="0 0 24 24"><path d="M12 12a4 4 0 1 0 0-8 4 4 0 0 0 0 8zM4 21c1-9 15-9 16 0"/></symbol><symbol id="i-again" viewBox="0 0 24 24"><path d="M20 12a8 8 0 1 1-2.5-5.8M20 3v5h-5"/></symbol><symbol id="i-flag" viewBox="0 0 24 24"><path d="M6 21V4h12l-3 4 3 4H6"/></symbol><symbol id="i-bolt" viewBox="0 0 24 24"><path d="M13 3L5 14h6l-1 7 8-11h-6z"/></symbol><symbol id="i-film" viewBox="0 0 24 24"><path d="M4 5h16v14H4zM8 5v14M16 5v14M4 12h16"/></symbol><symbol id="i-pause" viewBox="0 0 24 24"><path d="M9 5v14M15 5v14"/></symbol><symbol id="i-pen" viewBox="0 0 24 24"><path d="M4 20l1-4L16.5 4.5l3 3L8 19z"/></symbol><symbol id="i-play" viewBox="0 0 24 24"><path d="M7 5l12 7-12 7z"/></symbol><symbol id="i-check" viewBox="0 0 24 24"><path d="M5 13l4 4L19 7"/></symbol>
 <symbol id="i-plus" viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></symbol><symbol id="i-look" viewBox="0 0 24 24"><path d="M12 3a9 9 0 1 0 0 18zM12 3a9 9 0 0 1 0 18M12 8h7M12 12h9M12 16h7"/></symbol>
 <symbol id="i-clock" viewBox="0 0 24 24"><path d="M12 3a9 9 0 1 0 0 18 9 9 0 0 0 0-18zM12 7v5l3 2"/></symbol><symbol id="i-disk" viewBox="0 0 24 24"><path d="M5 6c0-3 14-3 14 0v12c0 3-14 3-14 0zM5 12c0 3 14 3 14 0"/></symbol>
 <symbol id="i-x" viewBox="0 0 24 24"><path d="M6 6l12 12M18 6L6 18"/></symbol><symbol id="i-out" viewBox="0 0 24 24"><path d="M10 4H5v16h5M14 8l4 4-4 4M18 12H9"/></symbol><symbol id="i-pc" viewBox="0 0 24 24"><path d="M4 5h16v11H4zM9 20h6M12 16v4"/></symbol>
@@ -30,8 +30,19 @@ const showThemes = () => $('themes').replaceChildren(...THEMES.map(([id, name, s
 }));
 showThemes();
 
+// Administratoren schalten zwischen eigenen Einträgen und allen um
+let me = {};
+const seeAll = () => me.admin && !!me.id && remember('ansicht') === 'alle';
+const SCOPED = /^\/api\/(liste|dateien|archive|varianten|uebersicht|captcha)\b/;
+function viewSwitch(box, changed) {
+  box.hidden = !(me.admin && me.id);
+  const paint = () => box.replaceChildren(...[['meine', 'Meine'], ['alle', 'Alle']].map(([id, name]) => { const b = el('button', '', name); b.setAttribute('aria-pressed', seeAll() === (id === 'alle')); b.onclick = () => { remember('ansicht', id); paint(); changed(); }; return b; }));
+  paint();
+}
+
 async function api(path, body) {
   let r;
+  if (seeAll() && SCOPED.test(path)) path += (path.includes('?') ? '&' : '?') + 'alle=1';
   try { r = await fetch(path, { method: body ? 'POST' : 'GET', headers: { 'X-Kopplungscode': remember('code'), ...(body && { 'Content-Type': 'application/json' }) }, body: body && JSON.stringify(body) }); }
   catch { throw new Error('Keine Verbindung.'); }
   const j = await r.json().catch(() => ({}));
@@ -39,10 +50,11 @@ async function api(path, body) {
   return j;
 }
 
-const markDock = () => { const here = location.pathname === '/listen' ? location.hash.slice(1) || 'downloads' : location.pathname; for (const a of document.querySelectorAll('#dock [data-p]')) { const on = a.dataset.p === here; a.classList.toggle('ac', on); on ? a.setAttribute('aria-current', 'page') : a.removeAttribute('aria-current'); } };
+const markDock = () => { const here = location.pathname === '/listen' ? location.hash.slice(1).split('=')[0] || 'downloads' : location.pathname; for (const a of document.querySelectorAll('#dock [data-p]')) { const on = a.dataset.p === here; a.classList.toggle('ac', on); on ? a.setAttribute('aria-current', 'page') : a.removeAttribute('aria-current'); } };
 markDock(); addEventListener('hashchange', markDock);
 // Nach der Anmeldung mit Home Assistant ist der Code automatisch da
-const ready = fetch('/api/ich').then((r) => r.json()).then((j) => { if (j.angemeldet) { remember('code', j.code); $('ui').hidden = false; } return j; }).catch(() => ({}));
+const whoami = () => fetch('/api/ich', { headers: remember('code') ? { 'X-Kopplungscode': remember('code') } : {} }).then((r) => r.json()).then((j) => { if (j.angemeldet) { remember('code', j.code); $('ui').hidden = !j.admin; } me = j; return j; }).catch(() => ({}));
+const ready = whoami();
 
 // Captchas: neue öffnen sich von selbst, solange kein anderes Pop-up offen ist
 let caps = [], capNow = null, capStop = false, capAck = 0;

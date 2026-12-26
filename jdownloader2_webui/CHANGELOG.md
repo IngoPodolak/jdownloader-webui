@@ -1,5 +1,15 @@
 # Änderungen
 
+## 26.09.1-15
+
+- **Eigene Listen je Benutzer:** Jeder Benutzer aus Home Assistant sieht nur seine Links und Downloads, mit eigenem Ordner, eigenen Favoriten und eigenem Kopplungscode. Administratoren schalten zwischen „Meine“ und „Alle“ um. Dafür die Option `only_admins` ausschalten.
+- **Kompakte Zeilen:** Pakete und Dateien klappen beim Antippen aus und zeigen dann Details und Funktionen.
+- **Neue Seite „Verwaltung“** (nur Administratoren): Entpacken, gemeinsame Passwortliste, Accounts, Benutzer, Tempo mit Zeitplan, Update und Neustart. Ein Passwort hinzufügen darf jeder Benutzer.
+- **Mehr Funktionen:** Entpacken starten und abbrechen, Passwort je Paket, Reihenfolge, Zusammenlegen, nach Anbieter teilen, Dateien umbenennen, Fortsetzen, danach anhalten, Offline-Links entfernen, Links kopieren, Qualität und Format wählen.
+- **Meldungen in Home Assistant** bei „Download fertig“ und „Captcha wartet“, je Benutzer einstellbar.
+- Erweiterung 1.3.0: wird für Benutzer mit eigenem Kopplungscode an der Zuhause-Adresse gebraucht.
+- Nach dem Update ist einmal eine neue Anmeldung nötig.
+
 ## 26.09.1-14
 
 - Linksammler: Jedes Paket zeigt seinen Zielordner, der sich mit einem Klick darauf ändern lässt, und hat einen Play-Knopf, der es in die Downloads verschiebt und startet.

@@ -27,23 +27,31 @@ def _jobs():
         cid = j.get("id", j.get("ID"))
         if cid is not None:
             out.append({"id": str(cid), "hoster": j.get("hoster") or "", "art": kind(j.get("challengeType") or j.get("type")),
-                        "hinweis": j.get("explain") or "", "rest": j.get("remaining") if isinstance(j.get("remaining"), int) else -1})
+                        "hinweis": j.get("explain") or "", "link": j.get("link"), "rest": j.get("remaining") if isinstance(j.get("remaining"), int) else -1})
     return out
 
 
-def listing():
-    return {"ok": True, "captchas": _jobs()}
+def _visible(owners, me, everything):
+    """Captchas zu eigenen Links; Administratoren sehen auch die ohne bekannten Besitzer."""
+    jobs = _jobs()
+    if not (me.admin and (everything or not me.id)):
+        jobs = [j for j in jobs if (who := owners.of_link(j["link"])) == me.id or me.admin and not who]
+    return [{k: v for k, v in j.items() if k != "link"} for j in jobs]
 
 
-def _find(cid):
-    for j in _jobs():
+def listing(owners, me, everything):
+    return {"ok": True, "captchas": _visible(owners, me, everything)}
+
+
+def _find(cid, owners, me):
+    for j in _visible(owners, me, me.admin):
         if j["id"] == cid:
             return j
     raise WatchError("Dieses Captcha ist schon erledigt oder abgelaufen.")
 
 
-def detail(cid):
-    job = _find(cid)
+def detail(cid, owners, me):
+    job = _find(cid, owners, me)
     try:
         call("/captcha/keepAlive", int(cid), timeout=10)
     except (WatchError, Unreachable):
@@ -70,16 +78,17 @@ def detail(cid):
     return {"ok": True, "captcha": job}
 
 
-def act(data):
+def act(data, owners, me):
     cid = str(data.get("id") or "")
     if not cid.isdigit():
         raise WatchError("Ungültige Anfrage.")
+    art = _find(cid, owners, me)["art"]
     if data.get("aktion") == "ueberspringen":
         call("/captcha/skip", int(cid), "SINGLE")
         return "Captcha übersprungen."
     if data.get("aktion") != "loesen":
         raise WatchError("Ungültige Anfrage.")
-    art, answer = _find(cid)["art"], data.get("antwort")
+    answer = data.get("antwort")
     if art in ("klick", "mehrklick"):
         try:
             points = [(int(p[0]), int(p[1])) for p in answer]

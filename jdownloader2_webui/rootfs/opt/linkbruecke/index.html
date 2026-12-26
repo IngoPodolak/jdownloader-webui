@@ -1,21 +1,21 @@
 <!doctype html><html lang="de"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <title>JDownloader</title><link rel="stylesheet" href="/design.css"><script src="/design.js"></script><body>
 <div class="wrap"><header><div><h1>JDownloader</h1><span class="mu" id="sub">Verbinde …</span></div>
-<a class="ic" id="out" href="/abmelden" aria-label="Abmelden" hidden><svg><use href="#i-out"/></svg></a></header>
+<span class="seg" id="view" hidden></span><a class="ic" href="/verwaltung" aria-label="Verwaltung"><svg><use href="#i-cog"/></svg></a><a class="ic" id="out" href="/abmelden" aria-label="Abmelden" hidden><svg><use href="#i-out"/></svg></a></header>
 <div class="cols"><div class="col">
 <section class="card"><div class="speed"><div><div class="big"><b id="sp">0,0</b><span id="un">MB/s</span></div><p class="mu" id="info" style="margin-top:8px">&nbsp;</p></div><div id="clock" style="flex:none"><span></span><small></small></div><button class="ic wa" id="run" aria-label="Downloads starten oder anhalten" hidden></button></div><svg class="graph" viewBox="0 0 595 150" preserveAspectRatio="none" role="img" aria-label="Tempo der letzten 10 Minuten"><defs><linearGradient id="g" x1="0" y1="0" x2="0" y2="1"><stop stop-color="var(--ac)" stop-opacity=".42"/><stop offset="1" stop-color="var(--ac)" stop-opacity="0"/></linearGradient></defs><path id="ga" fill="url(#g)"/><path id="gl" fill="none" stroke="var(--ac)" stroke-width="2.5" vector-effect="non-scaling-stroke"/></svg></section>
-<div class="sep" id="dls">Downloads<a href="/listen#downloads" class="mu" style="order:2;font-weight:500">alle anzeigen</a></div><div class="col" id="list"></div></div>
+<div class="sep" id="dls">Downloads<a href="/listen#downloads" class="mu" style="order:2;font-weight:500">alle anzeigen</a></div><div class="grid" id="list" style="grid-template-columns:1fr"></div></div>
 <div class="col"><div class="pill" id="disk" hidden><span class="ic"><svg><use href="#i-disk"/></svg></span><span class="t"><b id="free"></b><small id="dir"></small></span></div>
 <div class="sep">Links senden</div>
 <button id="drop" data-pop="p-add"><span class="ic ac"><svg><use href="#i-plus"/></svg></span><b>Links hierher ziehen</b><small>oder antippen und einfügen · auch .dlc und .txt</small></button>
 <div class="two"><button class="pill" data-pop="p-ext"><span class="ic"><svg><use href="#i-puzzle"/></svg></span><span class="t"><b>Erweiterung</b><small>Rechtsklick</small></span></button>
 <button class="pill" data-pop="p-bm"><span class="ic"><svg><use href="#i-book"/></svg></span><span class="t"><b>Lesezeichen</b><small>jeder Browser</small></span></button>
 <button class="pill" data-pop="p-code"><span class="ic"><svg><use href="#i-key"/></svg></span><span class="t"><b>Kopplung</b><small>Code</small></span></button>
-<a class="pill" href="/waechter"><span class="ic"><svg><use href="#i-clock"/></svg></span><span class="t"><b>Link-Wächter</b><small>öffnen</small></span></a></div>
+<a class="pill" id="guard" href="/waechter" hidden><span class="ic"><svg><use href="#i-clock"/></svg></span><span class="t"><b>Link-Wächter</b><small>öffnen</small></span></a></div>
 <button class="pill" data-pop="p-cnl" id="cnl"><span class="ic"><svg><use href="#i-pc"/></svg></span><span class="t"><b>Click'n'Load ohne Erweiterung</b><small>Windows, nur im Heimnetz</small></span></button>
 </div></div></div>
 <dialog id="p-add" data-t="Links einfügen" data-i="plus"><textarea id="links" aria-label="Links" placeholder="https://… (eine Adresse pro Zeile)"></textarea><button class="cta" id="send">Senden</button></dialog>
-<dialog id="p-code" data-t="Kopplungscode" data-i="key"><p>Damit verbindest du Erweiterung und Lesezeichen. Er steht auch in Home Assistant unter <b>Einstellungen → Apps → JDownloader 2 → Protokoll</b>.</p><input type="text" id="code" placeholder="xxxx-xxxx-xxxx-xxxx" autocomplete="off" aria-label="Kopplungscode"><button class="cta" id="test">Speichern und testen</button></dialog>
+<dialog id="p-code" data-t="Kopplungscode" data-i="key"><p>Damit verbindest du Erweiterung und Lesezeichen. Nach der Anmeldung mit Home Assistant steht dein eigener Code schon hier.</p><input type="text" id="code" placeholder="xxxx-xxxx-xxxx-xxxx" autocomplete="off" aria-label="Kopplungscode"><button class="cta" id="test">Speichern und testen</button></dialog>
 <dialog id="p-ext" data-t="Browser-Erweiterung" data-i="puzzle"><p>Für Chrome, Edge, Brave, Vivaldi und Opera: Rechtsklick „Mit JDownloader herunterladen“ und Click'n'Load.</p><ol><li>ZIP herunterladen und in einen Ordner entpacken, der dort bleiben kann.</li><li><code>chrome://extensions</code> öffnen und oben rechts den <b>Entwicklermodus</b> einschalten.</li><li><b>Entpackte Erweiterung laden</b> und den Ordner <code>jdownloader-link-bruecke</code> wählen.</li><li>Auf das Symbol klicken, Adressen und Kopplungscode eintragen. Diese Seite hat die Adresse <code id="here"></code>.</li></ol><a class="cta" href="/erweiterung.zip">Erweiterung herunterladen</a></dialog>
 <dialog id="p-bm" data-t="Lesezeichen" data-i="book"><p>Zieh den Knopf in die Lesezeichenleiste. Ein Klick darauf übernimmt die markierten Links einer Seite, ohne Markierung alle.</p><p class="mu">Es nutzt die Adresse, über die diese Seite gerade geöffnet ist.</p><a class="cta" id="bm" href="#">An JDownloader</a></dialog>
 <dialog id="p-cnl" data-t="Click'n'Load ohne Erweiterung" data-i="pc"><p>Einmalig unter Windows die <b>Eingabeaufforderung als Administrator</b> öffnen und ausführen:</p><pre id="on"></pre><p>Rückgängig machen:</p><pre>netsh interface portproxy delete v4tov4 listenaddress=127.0.0.1 listenport=9666</pre><p>Auf diesem PC darf dann kein eigener JDownloader laufen. Beim ersten Mal je Webseite fragt JDownloader in seiner Oberfläche nach.</p></dialog>
@@ -32,7 +32,8 @@ function row(p) {
   let r = rows.get(p.id);
   if (!r) {
     r = { fill: el('i', 'fill'), ic: el('span', 'ic'), name: el('b'), sub: el('small'), btn: el('button', 'ic s') };
-    r.el = el('div', 'pill', r.fill, r.ic, el('span', 't', r.name, r.sub), r.btn); rows.set(p.id, r);
+    const open = el('a', 't', r.name, r.sub); open.href = '/listen#downloads=' + p.id; open.style.textDecoration = 'none';
+    r.el = el('div', 'pack', el('div', 'pill', r.fill, r.ic, open, r.btn)); rows.set(p.id, r);
   }
   const pct = p.fertig ? 100 : p.gesamt ? Math.min(100, p.geladen / p.gesamt * 100) : 0;
   r.fill.style.width = p.fertig ? '0' : pct + '%';
@@ -43,7 +44,7 @@ function row(p) {
     r.btn.onclick = () => act({ aktion: 'paket', id: p.id, an: !p.an });
   }
   r.name.textContent = r.el.title = p.name;
-  r.sub.textContent = p.fertig ? 'fertig · ' + size(p.gesamt) : [Math.floor(pct) + ' %', size(p.geladen) + ' von ' + size(p.gesamt), !p.an ? 'übersprungen' : p.laeuft ? (p.tempo ? size(p.tempo) + '/s · noch ' + span((p.gesamt - p.geladen) / p.tempo) : p.status || 'startet') : p.status || 'wartet'].join(' · ');
+  r.sub.textContent = p.fertig ? 'fertig · ' + size(p.gesamt) : [Math.floor(pct) + ' %', size(p.gesamt), !p.an ? 'übersprungen' : p.laeuft ? (p.tempo ? size(p.tempo) + '/s · noch ' + span((p.gesamt - p.geladen) / p.tempo) : p.status || 'startet') : p.status || 'wartet'].join(' · ');
   return r.el;
 }
 function draw(h) {
@@ -63,7 +64,7 @@ async function load() {
     $('sub').textContent = 'Verbunden · ' + (running ? 'lädt' : paused ? 'pausiert' : 'angehalten');
     $('sp').textContent = num(s.tempo / 1e6); $('un').textContent = 'MB/s';
     $('info').textContent = [s.aktiv + ' aktiv', s.wartend + ' wartend', s.rest && 'noch ' + span(s.rest)].filter(Boolean).join(' · ');
-    $('run').hidden = false; if ($('run').dataset.on !== String(running)) { $('run').dataset.on = running; $('run').className = running ? 'ic wa' : 'ic ok'; $('run').replaceChildren(icon(running ? 'pause' : 'play')); }
+    $('run').hidden = !me.admin; if ($('run').dataset.on !== String(running)) { $('run').dataset.on = running; $('run').className = running ? 'ic wa' : 'ic ok'; $('run').replaceChildren(icon(running ? 'pause' : 'play')); }
     if (s.frei !== null) { $('disk').hidden = false; $('free').textContent = size(s.frei) + ' frei'; $('dir').textContent = $('disk').title = s.ordner; }
     draw(s.verlauf);
     for (const id of rows.keys()) if (!s.pakete.some((p) => p.id === id)) rows.delete(id);
@@ -78,7 +79,7 @@ let stop = false;
 setInterval(() => stop || load(), 2500); document.addEventListener('visibilitychange', () => stop || load());
 
 $('send').onclick = async () => { try { toast((await api('/api/add', { urls: $('links').value })).meldung); $('links').value = ''; $('p-add').close(); } catch (e) { toast(e.message, true); } };
-$('test').onclick = async () => { remember('code', $('code').value.trim()); try { toast((await api('/api/status')).meldung); $('p-code').close(); } catch (e) { toast(e.message, true); if (e.status === 503) $('p-code').close(); } stop = false; load(); };
+$('test').onclick = async () => { remember('code', $('code').value.trim()); try { toast((await api('/api/status')).meldung); $('p-code').close(); } catch (e) { toast(e.message, true); if (e.status === 503) $('p-code').close(); } stop = false; signed(await whoami()); };
 // Ablagefläche: Links, markierter Text oder Dateien (.dlc, .txt) irgendwo auf die Seite ziehen
 const LINK = /(?:https?|ftp):\/\/[^\s"'<>]+|magnet:\?[^\s"'<>]+/gi;
 function dropped(dt) {
@@ -119,5 +120,6 @@ $('bm').href = "javascript:(()=>{const s=getSelection(),n=!s||s.isCollapsed,u=[.
 $('bm').onclick = (e) => { e.preventDefault(); toast('Bitte in die Lesezeichenleiste ziehen.'); };
 $('cnl').hidden = !/^[\d.]+$|\.local$|^[^.]+$/.test(location.hostname);
 $('on').textContent = 'netsh interface portproxy add v4tov4 listenaddress=127.0.0.1 listenport=9666 connectaddress=' + (/^\d+(\.\d+){3}$/.test(location.hostname) ? location.hostname : 'IP-VON-HOME-ASSISTANT') + ' connectport=' + (location.port || 80);
-ready.then((j) => { $('out').hidden = !j.angemeldet; $('code').value = remember('code'); load(); });
+const signed = (j) => { $('out').hidden = !j.angemeldet; $('guard').hidden = !j.admin; viewSwitch($('view'), load); $('code').value = remember('code'); load(); };
+ready.then(signed);
 </script></html>

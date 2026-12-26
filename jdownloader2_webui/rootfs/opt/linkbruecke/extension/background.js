@@ -22,11 +22,11 @@ async function isOwnBridge(url, code) {
   try {
     const n = [...crypto.getRandomValues(new Uint8Array(16))].map((b) => b.toString(16).padStart(2, '0')).join('');
     const r = await fetch(url + '/api/ping?n=' + n, { signal: AbortSignal.timeout(2500) });
-    const { beweis } = await r.json();
+    const { beweis, beweise } = await r.json();
     const enc = new TextEncoder();
     const key = await crypto.subtle.importKey('raw', enc.encode(code), { name: 'HMAC', hash: 'SHA-256' }, false, ['sign']);
     const mac = new Uint8Array(await crypto.subtle.sign('HMAC', key, enc.encode('ping:' + n)));
-    return beweis === [...mac].map((b) => b.toString(16).padStart(2, '0')).join('');
+    return (beweise || [beweis]).includes([...mac].map((b) => b.toString(16).padStart(2, '0')).join(''));
   } catch { return false; }
 }
 

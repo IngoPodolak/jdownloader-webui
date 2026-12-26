@@ -3,7 +3,7 @@
 Es wird kein Passwort gesehen oder gespeichert: Home Assistant fragt es selbst ab und schickt
 nur einen Einmal-Code zurueck. Danach gilt ein signiertes Cookie fuer DAYS Tage.
 """
-import hashlib, hmac, http.client, json, os, secrets, select, socket, time
+import base64, hashlib, hmac, http.client, json, os, re, secrets, select, socket, ssl, time
 from http.cookies import CookieError, SimpleCookie
 from pathlib import Path
 from urllib.parse import urlencode, urlsplit
@@ -14,7 +14,7 @@ UI = ("127.0.0.1", int(os.environ.get("LB_UI_PORT", "5800")))
 INTERNAL = os.environ.get("LB_HA_INTERN", "http://homeassistant:8123")
 COOKIE, STATE = "jdlb_sitzung", "jdlb_anmeldung"
 DAYS = 14
-PAGES = ("/", "/jd/", "/waechter", "/listen")
+PAGES = ("/", "/jd/", "/waechter", "/listen", "/verwaltung")
 HOP = {"connection", "keep-alive", "proxy-authenticate", "proxy-authorization", "te", "trailer",
        "transfer-encoding", "upgrade", "content-length"}
 
@@ -39,6 +39,10 @@ def ha_url():
         return f"{u.scheme}://{u.netloc}" if u.scheme in ("http", "https") and u.hostname else ""
     except ValueError:
         return ""
+
+
+def only_admins():
+    return _option("only_admins", True) is not False
 
 
 def _load_key():
@@ -82,8 +86,9 @@ class Login:
             return ""
         return c.value if c else ""
 
-    def valid(self, headers):
-        return self.unseal("sitzung", self.cookie(headers, COOKIE)) is not None
+    def user_id(self, headers):
+        """Kennung des angemeldeten Benutzers oder "" (auch bei Sitzungen aus aelteren Versionen)."""
+        return self.unseal("sitzung", self.cookie(headers, COOKIE)) or ""
 
     def start(self, base, wanted):
         """Adresse der Home-Assistant-Anmeldung und Cookie zum Wiedererkennen der Rueckkehr."""
@@ -107,21 +112,18 @@ class Login:
         except (ValueError, KeyError, TypeError):
             raise LoginError("Unerwartete Antwort von Home Assistant.")
         try:
-            admin = True
-            if _option("only_admins", True):
-                # Diese Schnittstelle beantwortet Home Assistant nur fuer Administratoren.
-                status, _ = _post(origin, "/api/template", json.dumps({"template": "ok"}),
-                                  {"Content-Type": "application/json", "Authorization": "Bearer " + access})
-                admin = status == 200
+            user = _current_user(origin, access)
+        except (OSError, ValueError, KeyError, TypeError, AttributeError):
+            raise LoginError("Home Assistant hat nicht verraten, wer sich angemeldet hat. Bitte noch einmal versuchen.")
         finally:
             # Der Zugang zu Home Assistant wird nicht weiter gebraucht.
             try:
                 _post(origin, "/auth/revoke", urlencode({"token": refresh}), FORM)
             except (OSError, http.client.HTTPException):
                 pass
-        if not admin:
+        if not user["admin"] and only_admins():
             raise LoginError("Dieses Konto ist in Home Assistant kein Administrator.")
-        return self.seal("sitzung", DAYS * 86400), PAGES[int(page)]
+        return self.seal("sitzung", DAYS * 86400, user["id"]), PAGES[int(page)], user
 
     @staticmethod
     def _token(base, code):
@@ -147,6 +149,63 @@ def _post(origin, path, body, headers):
         return r.status, r.read(1024 * 1024)
     finally:
         c.close()
+
+
+def _current_user(origin, access):
+    """Fragt Home Assistant ueber dessen WebSocket, wem der gerade erhaltene Zugang gehoert."""
+    u = urlsplit(origin)
+    secure = u.scheme == "https"
+    s = socket.create_connection((u.hostname, u.port or (443 if secure else 80)), timeout=10)
+    try:
+        if secure:
+            s = ssl.create_default_context().wrap_socket(s, server_hostname=u.hostname)
+        s.sendall((f"GET /api/websocket HTTP/1.1\r\nHost: {u.netloc}\r\nUpgrade: websocket\r\nConnection: Upgrade\r\n"
+                   f"Sec-WebSocket-Key: {base64.b64encode(secrets.token_bytes(16)).decode()}\r\n"
+                   "Sec-WebSocket-Version: 13\r\nUser-Agent: JDownloader-Startseite\r\n\r\n").encode())
+        f = s.makefile("rb")
+        if b" 101 " not in f.readline(1000):
+            raise ValueError("kein WebSocket")
+        while f.readline(8000) not in (b"\r\n", b""):
+            pass
+
+        def send(data):
+            raw, mask = json.dumps(data).encode(), secrets.token_bytes(4)
+            size = bytes([128 | len(raw)]) if len(raw) < 126 else b"\xfe" + len(raw).to_bytes(2, "big")
+            s.sendall(b"\x81" + size + mask + bytes(b ^ mask[i % 4] for i, b in enumerate(raw)))
+
+        def receive(wanted):
+            text, end = b"", time.monotonic() + 15
+            while time.monotonic() < end:
+                a, b = f.read(2)
+                n = b & 127
+                if n > 125:
+                    n = int.from_bytes(f.read(2 if n == 126 else 8), "big")
+                if n > 1_000_000:
+                    raise ValueError("Antwort zu gross")
+                part = f.read(n)
+                if a & 15 == 8:
+                    raise ValueError("Verbindung beendet")
+                if a & 15 in (9, 10):
+                    continue
+                text += part
+                if a & 128:
+                    data, text = json.loads(text), b""
+                    if data.get("type") == wanted:
+                        return data
+                    if data.get("type") == "auth_invalid":
+                        raise ValueError("nicht angemeldet")
+            raise ValueError("keine Antwort")
+
+        receive("auth_required")
+        send({"type": "auth", "access_token": access})
+        receive("auth_ok")
+        send({"id": 1, "type": "auth/current_user"})
+        user = receive("result")["result"]
+        if not re.fullmatch(r"[0-9A-Za-z_-]{8,64}", user["id"]):
+            raise ValueError("unbekannte Kennung")
+        return {"id": user["id"], "name": user.get("name") or "", "admin": bool(user.get("is_admin") or user.get("is_owner"))}
+    finally:
+        s.close()
 
 
 def same_origin(headers):
