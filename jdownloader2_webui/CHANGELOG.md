@@ -1,5 +1,9 @@
 # Änderungen
 
+## 26.09.1-14
+
+- Linksammler: Jedes Paket zeigt seinen Zielordner, der sich mit einem Klick darauf ändern lässt, und hat einen Play-Knopf, der es in die Downloads verschiebt und startet.
+
 ## 26.09.1-13
 
 - Captchas lassen sich direkt auf der Webseite lösen. Die Erweiterung 1.2.0 meldet sie als eigenes Fenster und kann auch reCAPTCHA und hCaptcha anzeigen.

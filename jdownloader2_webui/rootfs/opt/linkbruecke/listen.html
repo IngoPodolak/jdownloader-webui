@@ -31,7 +31,7 @@ function bar() {
   const b = art === 'sammler'
     ? [chip('Laden', () => post('starten'), 'go'), chip('Nur übernehmen', () => post('uebernehmen')), chip('Online prüfen', () => post('pruefen'))]
     : [chip('Sofort laden', () => post('starten'), 'go'), chip('Laden', () => post('an')), chip('Überspringen', () => post('aus')), chip('Neu laden', () => ask('Bereits geladene Daten der Auswahl werden gelöscht und neu heruntergeladen.', 'Neu laden', () => post('neu')))];
-  if (n && !m) b.push(chip('Zielordner', () => edit(s.pakete)));
+  if (n && !m) b.push(chip('Zielordner', () => edit(s.pakete, true)));
   b.push(chip('Entfernen', () => ask('Die Auswahl aus der Liste entfernen? Fertig geladene Dateien bleiben auf der Platte.', 'Entfernen', () => post('entfernen')), 'bad'), chip('Abwählen', () => { clear(); draw(); }));
   $('bar').replaceChildren($('cnt'), ...b);
 }
@@ -65,15 +65,15 @@ async function loadDirs() { try { folders = await api('/api/ordner'); } catch (e
 $('e-dir').oninput = () => { drawDirs(); clearTimeout(subTimer); subTimer = setTimeout(loadSubs, 500); };
 $('e-sub').oninput = drawDirs;
 $('d-star').onclick = async () => { const p = tidy($('e-dir').value); try { toast((await api('/api/ordner', { pfad: p, an: !folders.favoriten.includes(p) })).meldung); } catch (e) { fail(e); } loadDirs(); };
-function edit(ids) {
+function edit(ids, onlyDir) {
   const one = ids.length === 1 && data.find((p) => p.id === ids[0]), first = data.find((p) => p.id === ids[0]);
-  $('e-name').parentElement.hidden = !one; $('e-name').value = one ? one.name : ''; packName = one ? one.name : ''; $('e-dir').value = tidy(first.ordner); $('e-sub').value = ''; subs = []; $('d-old').open = false; drawDirs(); loadDirs(); loadSubs(); $('e-prio').value = first.prio;
+  $('e-name').parentElement.hidden = !one || onlyDir; $('e-prio').parentElement.hidden = !!onlyDir; $('e-name').value = one ? one.name : ''; packName = one ? one.name : ''; $('e-dir').value = tidy(first.ordner); $('e-sub').value = ''; subs = []; $('d-old').open = false; drawDirs(); loadDirs(); loadSubs(); $('e-prio').value = first.prio;
   $('e-save').onclick = async () => {
     const send = async (aktion, wert) => api('/api/liste', { art, aktion, wert, pakete: ids });
     try {
       if (one && $('e-name').value.trim() !== one.name) await send('name', $('e-name').value);
       if (goal() !== tidy(first.ordner) || ids.length > 1) await send('ordner', goal());
-      if ($('e-prio').value !== first.prio || ids.length > 1) await send('prio', $('e-prio').value);
+      if (!onlyDir && ($('e-prio').value !== first.prio || ids.length > 1)) await send('prio', $('e-prio').value);
       $('p-pack').close(); toast('Gespeichert.'); clear();
     } catch (e) { fail(e); }
     load(true);
@@ -109,19 +109,28 @@ function fileRow(f, p) {
   const t = el('span', 't', el('b', '', f.name), el('small', '', [about(f), f.online === 'OFFLINE' ? 'offline' : '', f.hoster].filter(Boolean).join(' · '))); t.title = f.name;
   return el('div', 'file', b, t);
 }
+// Lange Pfade vorn kürzen, das Ende ist wichtiger
+const brief = (path) => { const s = tidy(path), a = s.split('/').filter(Boolean), small = innerWidth < 600; return s.length > (small ? 16 : 70) && a.length > (small ? 1 : 2) ? '…/' + a.slice(small ? -1 : -2).join('/') : s; };
 function packRow(p) {
   let n = nodes.get(p.id);
   if (!n) {
-    n = { fill: el('i', 'fill'), ic: el('button', 'ic'), name: el('b'), sub: el('small'), more: el('button', 'ic s', icon('more')), files: el('div', 'files') };
-    n.t = el('button', 't', n.name, n.sub); n.el = el('div', 'pack', el('div', 'pill', n.fill, n.ic, n.t, n.more), n.files); nodes.set(p.id, n);
+    n = { fill: el('i', 'fill'), ic: el('button', 'ic'), name: el('b'), sub: el('small'), dir: el('button', 'to'), go: el('button', 'ic s go', icon('play')), more: el('button', 'ic s', icon('more')), files: el('div', 'files') };
+    n.t = el('button', 't', n.name, n.sub); n.el = el('div', 'pack', el('div', 'pill', n.fill, n.ic, el('div', 'box', n.t, n.dir), n.go, n.more), n.files); n.dir.hidden = n.go.hidden = art !== 'sammler'; nodes.set(p.id, n);
     n.more.setAttribute('aria-label', 'Paket bearbeiten');
     n.ic.onclick = () => { if (!pick.pakete.delete(p.id)) pick.pakete.add(p.id); for (const [id, q] of pick.dateien) if (q === p.id) pick.dateien.delete(id); draw(); bar(); };
     n.t.onclick = async () => { if (open.delete(p.id)) return draw(); open.set(p.id, null); draw(); await loadFiles(p.id); draw(); };
     n.more.onclick = () => edit([p.id]);
+    n.dir.onclick = () => edit([p.id], true);
+    n.go.onclick = async () => {
+      n.go.disabled = true;
+      try { toast((await api('/api/liste', { art: 'sammler', aktion: 'starten', pakete: [p.id] })).meldung); } catch (e) { fail(e); }
+      n.go.disabled = false; load(true);
+    };
   }
-  mark(n.ic, p, pick.pakete.has(p.id)); n.ic.setAttribute('aria-label', p.name + ' auswählen');
+  mark(n.ic, p, pick.pakete.has(p.id)); n.ic.setAttribute('aria-label', p.name + ' auswählen'); n.go.title = 'In die Downloads verschieben und laden'; n.go.setAttribute('aria-label', p.name + ' in die Downloads verschieben und laden');
   n.fill.style.width = p.fertig || !p.gesamt ? '0' : Math.min(100, p.geladen / p.gesamt * 100) + '%';
   n.name.textContent = n.t.title = p.name; n.sub.textContent = [p.dateien + (p.dateien === 1 ? ' Datei' : ' Dateien'), about(p), p.offline ? p.offline + ' offline' : '', p.hoster.join(', ')].filter(Boolean).join(' · ');
+  const to = p.ordner ? (innerWidth < 600 ? '' : 'Ziel: ') + brief(p.ordner) : 'Zielordner wählen'; if (n.dir.dataset.to !== to) { n.dir.dataset.to = to; n.dir.replaceChildren(el('span', '', to), icon('pen')); } n.dir.title = p.ordner + ' – Ordner ändern'; n.dir.setAttribute('aria-label', to + ', ändern');
   const isOpen = open.has(p.id), files = open.get(p.id); n.el.classList.toggle('open', isOpen); n.t.setAttribute('aria-expanded', isOpen); n.files.hidden = !isOpen;
   if (isOpen) n.files.replaceChildren(...(files ? groupParts(files).flatMap((r) => r.datei ? [fileRow(r.datei, p)] : groupRow(r, p)) : [el('p', 'mu', 'Lade Dateien …')]));
   return n.el;
