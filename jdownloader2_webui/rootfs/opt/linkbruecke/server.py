@@ -13,6 +13,7 @@ from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 from urllib.parse import parse_qs, urlsplit
 
+import ablage
 import anmeldung
 import benutzer
 import besitz
@@ -304,7 +305,7 @@ class Handler(BaseHTTPRequestHandler):
         art, package, everything, owners = q.get("art", ""), q.get("paket", ""), q.get("alle") == "1", self.server.owners
         reads = {
             "/api/liste": lambda me: listen.packages(art, owners, me, everything),
-            "/api/dateien": lambda me: listen.files(art, package, owners, me, everything),
+            "/api/dateien": lambda me: listen.files(art, package, owners, me, everything, q.get("vorschlag") == "1"),
             "/api/archive": lambda me: listen.archives(art, package, owners, me, everything),
             "/api/varianten": lambda me: listen.variants(q.get("datei", ""), owners, me, everything),
             "/api/ordner": lambda me: ordner.children(me, q["pfad"]) if q.get("pfad") else ordner.listing(me),
@@ -356,7 +357,7 @@ class Handler(BaseHTTPRequestHandler):
         w = self.server.watcher
         guard = {"speichern": lambda: w.store(data), "loeschen": lambda: w.delete(data.get("id")), "pruefen": lambda: w.check_now(data.get("id"))}
         acts = {
-            "/api/liste": lambda: listen.act(data, owners, me, everything),
+            "/api/liste": lambda: listen.act(data, owners, me, everything, self.server.filing),
             "/api/ordner": lambda: ordner.favorite(me, data),
             "/api/captcha": lambda: captcha.act(data, owners, me),
             "/api/uebersicht": lambda: self.server.overview.act(data, owners, me, everything),
@@ -433,7 +434,8 @@ def main():
     srv.login = anmeldung.Login()
     srv.watcher = waechter.start()
     srv.overview = uebersicht.Overview()
-    srv.background = hintergrund.Background(srv.users, srv.owners)
+    srv.filing = ablage.Filing(srv.users, srv.owners, srv.watcher)
+    srv.background = hintergrund.Background(srv.users, srv.owners, srv.filing)
     print(f"Link-Bruecke bereit auf Port {PORT}. Kopplungscode: {srv.users.code}", flush=True)
     srv.serve_forever()
 

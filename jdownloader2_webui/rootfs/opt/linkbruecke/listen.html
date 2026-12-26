@@ -40,7 +40,7 @@ function bar() {
   $('bar').replaceChildren($('cnt'), ...b);
 }
 // Zielordner wählen: Favoriten, zuletzt benutzte, vorhandene und neue Unterordner
-let folders = { favoriten: [], zuletzt: [] }, packName = '', packFiles = [], subs = [], subSeq = 0, subTimer;
+let folders = { favoriten: [], zuletzt: [] }, packName = '', packTitle = '', subs = [], subSeq = 0, subTimer;
 const tidy = (p) => p.trim().replace(/\/{2,}/g, '/').replace(/(.)\/+$/, '$1');
 const cleanSub = (s) => s.split('/').map((x) => x.replace(/[\\:*?"<>|\x00-\x1f]+/g, '_').trim()).filter((x) => x && x !== '.' && x !== '..').join('/');
 const goal = () => { const s = cleanSub($('e-sub').value); return tidy($('e-dir').value) + (s ? '/' + s : ''); };
@@ -57,7 +57,7 @@ function drawDirs() {
   $('d-rec').replaceChildren(...folders.zuletzt.map((p) => { const b = el('button', 'old', p); b.type = 'button'; b.setAttribute('aria-pressed', p === base); b.onclick = () => { setDir(p); $('d-old').open = false; }; return b; }));
   const typed = $('e-sub').value.trim().toLowerCase(), hits = subs.filter((s) => !typed || s.toLowerCase().includes(typed)).slice(0, 40);
   const list = hits.map((s) => { const b = chip(s, () => { $('e-sub').value = s; drawDirs(); }); b.setAttribute('aria-pressed', $('e-sub').value === s); return b; });
-  const names = packName ? [...new Set([cleanSub(folderTitle(packName, packFiles).replace(/\//g, '_')), folderName(packName)])].filter(Boolean) : [];
+  const names = packName ? [...new Set([packTitle, folderName(packName)])].filter(Boolean) : [];
   list.unshift(...names.map((v, i) => { const b = chip(names.length > 1 && i ? 'ganzer Paketname' : v, () => { $('e-sub').value = v; drawDirs(); }); b.title = v; b.setAttribute('aria-pressed', $('e-sub').value === v); return b; }));
   $('d-sub').hidden = !list.length; $('d-sub').replaceChildren(...list);
   $('d-goal').textContent = 'Lädt nach: ' + goal();
@@ -74,8 +74,8 @@ $('e-sub').oninput = drawDirs;
 $('d-star').onclick = async () => { const p = tidy($('e-dir').value); try { toast((await api('/api/ordner', { pfad: p, an: !folders.favoriten.includes(p) })).meldung); } catch (e) { fail(e); } loadDirs(); };
 function edit(ids, onlyDir) {
   const one = ids.length === 1 && data.find((p) => p.id === ids[0]), first = data.find((p) => p.id === ids[0]);
-  $('e-name').parentElement.hidden = !one || onlyDir; $('e-prio').parentElement.hidden = !!onlyDir; $('e-name').value = one ? one.name : ''; packName = one ? one.name : ''; packFiles = [];
-  if (one) api('/api/dateien?art=' + art + '&paket=' + one.id).then((j) => { if (packName === one.name) { packFiles = j.dateien.map((f) => f.name); drawDirs(); } }).catch(() => {});
+  $('e-name').parentElement.hidden = !one || onlyDir; $('e-prio').parentElement.hidden = !!onlyDir; $('e-name').value = one ? one.name : ''; packName = one ? one.name : ''; packTitle = '';
+  if (one) api('/api/dateien?vorschlag=1&art=' + art + '&paket=' + one.id).then((j) => { if (packName === one.name) { packTitle = j.vorschlag; drawDirs(); } }).catch(() => {});
   $('e-dir').value = tidy(first.ordner); $('e-sub').value = ''; subs = []; $('d-old').open = false; drawDirs(); loadDirs(); loadSubs(); $('e-prio').value = first.prio;
   $('e-save').onclick = async () => {
     const send = async (aktion, wert) => api('/api/liste', { art, aktion, wert, pakete: ids });

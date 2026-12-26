@@ -40,6 +40,10 @@ async function pass(load) {
   return [...top, el('p', 'mu', passwoerter.length ? passwoerter.length + (passwoerter.length === 1 ? ' Passwort' : ' Passwörter') : 'Noch keine Passwörter gespeichert.'),
     ...passwoerter.map((p) => line('key', '', p, '', small('trash', 'Passwort entfernen', () => ask('Dieses Passwort aus der gemeinsamen Liste entfernen?', 'Entfernen', () => send({ teil: 'passwoerter', aktion: 'loeschen', passwort: p }, load)))))];
 }
+async function filing(load) {
+  const s = await read('ablage'), on = check('Neue Links automatisch in einen passenden Unterordner legen', s.an);
+  return [el('p', 'mu', 'Aus dem Paketnamen wird „Filmtitel (Jahr)“ oder „Serientitel (Staffel 1)“. Ordner, die du selbst wählst, bleiben, ebenso alles, was schon im Linksammler liegt.'), on, cta('Speichern', () => send({ teil: 'ablage', aktion: 'speichern', an: on.input.checked }, load))];
+}
 let hosts;
 async function account(a, load) {
   $('k-hostbox').hidden = !!a; $('k-host').value = ''; $('k-user').value = a?.name || ''; $('k-pass').value = '';
@@ -82,6 +86,6 @@ ready.then((j) => {
   $('out').hidden = !j.angemeldet;
   if (!remember('code')) { $('sub').textContent = 'Bitte auf der Startseite den Kopplungscode eintragen'; return; }
   $('sub').textContent = [j.name, j.admin ? 'Administrator' : 'lädt nach ' + j.ordner].filter(Boolean).join(' · ');
-  $('list').replaceChildren(...(j.admin ? [section('box', 'Entpacken', 'automatisch, Löschen, Ordner', unpack), section('key', 'Passwörter', 'gemeinsame Liste für Archive', pass), section('star', 'Accounts', 'Zugänge bei Anbietern', accounts), section('user', 'Benutzer', 'Ordner, Meldungen, Code', people), section('bolt', 'Tempo', 'Begrenzung und Zeitplan', tempo), section('again', 'JDownloader', 'Update und Neustart', program)] : [section('key', 'Passwort hinzufügen', 'gemeinsame Liste für Archive', pass)]));
+  $('list').replaceChildren(...(j.admin ? [section('box', 'Entpacken', 'automatisch, Löschen, Ordner', unpack), section('dir', 'Ordner', 'automatisch benennen', filing), section('key', 'Passwörter', 'gemeinsame Liste für Archive', pass), section('star', 'Accounts', 'Zugänge bei Anbietern', accounts), section('user', 'Benutzer', 'Ordner, Meldungen, Code', people), section('bolt', 'Tempo', 'Begrenzung und Zeitplan', tempo), section('again', 'JDownloader', 'Update und Neustart', program)] : [section('key', 'Passwort hinzufügen', 'gemeinsame Liste für Archive', pass)]));
 });
 </script></body></html>

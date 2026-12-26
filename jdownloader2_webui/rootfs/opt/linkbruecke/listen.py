@@ -1,6 +1,7 @@
 """Downloadliste und Linksammler: Anzeigen und alle Aktionen darauf."""
 import base64, json, re
 
+import ablage
 import ordner
 from waechter import Unreachable, WatchError, call
 
@@ -67,7 +68,7 @@ def packages(art, owners, me, everything):
     return answer
 
 
-def files(art, package, owners, me, everything):
+def files(art, package, owners, me, everything, suggest=False):
     area = _area(art)
     links, pkgs = owners.pick(area, me, everything, [], _ids([package]))
     q = {"bytesTotal": True, "enabled": True, "host": True, "priority": True, "status": True, "jobUUID": True,
@@ -77,7 +78,11 @@ def files(art, package, owners, me, everything):
     found = call(f"/{area}/queryLinks", q) or []
     if not pkgs:
         found = [f for f in found if f.get("uuid") in links]
-    return {"ok": True, "dateien": [
+    extra = {}
+    if suggest:
+        name = (call(f"/{area}/queryPackages", {"packageUUIDs": _ids([package]), "maxResults": -1, "startAt": 0}) or [{}])[0].get("name") or ""
+        extra["vorschlag"] = ablage.title(name, [f.get("name") or "" for f in found])
+    return {"ok": True, **extra, "dateien": [
         {"id": str(f.get("uuid")), "name": f.get("name") or "", "gesamt": max(f.get("bytesTotal") or 0, 0),
          "geladen": max(f.get("bytesLoaded") or 0, 0), "an": f.get("enabled") is True,
          "fertig": bool(f.get("finished")), "laeuft": bool(f.get("running")), "tempo": max(f.get("speed") or 0, 0),
@@ -173,7 +178,7 @@ def _move(area, me, owners, everything, pkgs, where):
     call(f"/{area}/movePackages", chosen, after)
 
 
-def act(data, owners, me, everything):
+def act(data, owners, me, everything, filing=None):
     art, action, value = data.get("art"), data.get("aktion"), data.get("wert")
     area = _area(art)
     pick = lambda whole=False: owners.pick(area, me, everything, links, pkgs, whole)
@@ -243,6 +248,8 @@ def act(data, owners, me, everything):
         call(f"/{area}/movetoNewPackage", links, pkgs, name, folder or None)
         return "Neues Paket erstellt."
     links, pkgs = pick()
+    if filing and art == "sammler" and pkgs and action in ("starten", "uebernehmen"):
+        filing.apply(set(pkgs))  # wer sofort auf Laden tippt, soll trotzdem den richtigen Ordner bekommen
     if action in ("an", "aus"):
         call(f"/{area}/setEnabled", action == "an", links, pkgs)
         if action == "an" and art == "downloads":

@@ -128,6 +128,8 @@ def read(part, server, me):
     me.need_admin()
     if part == "entpacken":
         return {"ok": True, **_extraction()}
+    if part == "ablage":
+        return {"ok": True, "an": server.filing.on}
     if part == "passwoerter":
         return {"ok": True, "passwoerter": _password_list()}
     if part == "accounts":
@@ -171,6 +173,8 @@ def act(data, server, me):
         if not job.isdigit() or not call("/extraction/cancelExtraction", int(job)):
             raise WatchError("Das wird nicht mehr entpackt.")
         return "Entpacken abgebrochen."
+    if part == "ablage" and action == "speichern":
+        return server.filing.switch(data.get("an") is True)
     if part == "accounts":
         return _account_action(action, data)
     if part == "tempo" and action == "speichern":

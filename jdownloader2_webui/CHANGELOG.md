@@ -1,5 +1,9 @@
 # Änderungen
 
+## 26.09.1-27
+
+- Auf Wunsch bekommen neue Links automatisch den Unterordner „Filmtitel (Jahr)“ oder „Serientitel (Staffel 1)“ (Verwaltung → Ordner). Selbst gewählte Ordner bleiben.
+
 ## 26.09.1-26
 
 - Unterordner-Vorschlag aus dem Paketnamen: „Filmtitel (Jahr)“ oder „Serientitel (Staffel 1)“. Die Staffel wird auch aus den Dateinamen gelesen. Der ganze Paketname bleibt als zweite Wahl.
