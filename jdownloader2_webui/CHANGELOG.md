@@ -1,5 +1,10 @@
 # Änderungen
 
+## 26.09.1-22
+
+- Erweiterung 1.5.0: Das Symbol zeigt, ob du verbunden bist, dazu Tempo, laufende Pakete, offene Fragen, freien Platz und Links zur Webseite. Die Einstellungen liegen hinter dem Zahnrad.
+- Fragen erscheinen auch dann als Fenster, wenn gerade die JDownloader-Oberfläche offen ist.
+
 ## 26.09.1-21
 
 - Neue Themes für Startseite und Listen: Standard, Dunkel, Hell, OLED, Smart Mirror, Frosted Glass, Frosted Hell, Liquid Glass, Window Glow, OLED rot und Mushroom.

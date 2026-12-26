@@ -47,7 +47,7 @@ class Overview:
             free = shutil.disk_usage(folder if os.path.isdir(folder) else waechter.default_folder()).free
         except OSError:
             free = None
-        return {"ok": True, "zustand": state, "tempo": speed, "verlauf": list(self.history), "frei": free, "ordner": folder,
+        return {"ok": True, "admin": me.admin, "name": me.name, "zustand": state, "tempo": speed, "verlauf": list(self.history), "frei": free, "ordner": folder,
                 "rest": round(left / own_speed) if own_speed and left else None,
                 "aktiv": sum(r["laeuft"] for r in rows),
                 "wartend": sum(r["an"] and not r["fertig"] and not r["laeuft"] for r in rows),

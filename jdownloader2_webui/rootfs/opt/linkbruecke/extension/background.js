@@ -126,11 +126,15 @@ async function checkCaptchas() {
     if (e.status === 401 || e.status === 429) await chrome.storage.session.set({ halt: true }); // erst nach neuem Speichern weiter
     return;
   }
-  const fresh = open.filter((c) => !seen.includes(c.id));
-  await chrome.storage.session.set({ seen: open.map((c) => c.id) });
-  if (!fresh.length) return;
+  await chrome.action.setBadgeBackgroundColor({ color: '#d97a12' });
+  await chrome.action.setBadgeText({ text: open.length ? String(open.length) : '' });
+  const ids = open.map((c) => c.id), fresh = ids.filter((id) => !seen.includes(id));
+  if (!fresh.length) return chrome.storage.session.set({ seen: ids });
   const own = await origins(), tabs = await chrome.tabs.query({ active: true, lastFocusedWindow: true });
-  if (tabs.some((t) => own.some((o) => t.url?.startsWith(o + '/')))) return; // die Webseite zeigt es schon selbst
+  // Die Webseite zeigt es schon selbst, die JDownloader-Oberfläche unter /jd/ nicht. Ohne Merken: Wird es dort
+  // nicht beantwortet und die Seite verlassen, kommt das Fenster beim nächsten Mal.
+  if (tabs.some((t) => own.some((o) => t.url?.startsWith(o + '/') && !t.url.startsWith(o + '/jd')))) return;
+  await chrome.storage.session.set({ seen: ids });
   await openCaptchaWindow();
 }
 async function openCaptchaWindow() {
@@ -177,12 +181,13 @@ chrome.runtime.onMessage.addListener((msg, sender, reply) => {
   if (msg.type === 'cnl') { handleCnl(msg.data, sender); return; }
   // Alles Weitere nur von den eigenen Seiten der Erweiterung
   if (!sender.url?.startsWith(chrome.runtime.getURL(''))) return;
-  if (msg.type === 'api') { request(msg.path, msg.body).then((j) => reply({ ok: true, j }), (e) => reply({ ok: false, m: e.message })); return true; }
+  if (msg.type === 'api') { request(msg.path, msg.body).then((j) => reply({ ok: true, j }), (e) => reply({ ok: false, m: e.message, s: e.status })); return true; }
+  if (msg.type === 'fenster') { openCaptchaWindow(); return; }
   if (msg.type === 'base') { origins().then((o) => reply({ base: o.at(-1) })); return true; }
   if (msg.type === 'widget') { locked(() => openWidget(msg.captcha)).then(() => reply({ ok: true }), (e) => reply({ ok: false, m: e.message })); return true; }
   if (msg.type === 'test') {
     chrome.storage.session.remove('halt');
-    api('/api/status').then((m) => reply({ ok: true, m }), (e) => reply({ ok: false, m: e.message }));
+    api('/api/status').then((m) => reply({ ok: true, m }), (e) => reply({ ok: false, m: e.message, s: e.status }));
     return true;
   }
   if (msg.type === 'decide') {

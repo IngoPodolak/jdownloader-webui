@@ -1,4 +1,40 @@
 const $ = (i) => document.getElementById(i);
+// Status: verbunden, Tempo, laufende Pakete
+const num = (v, d = 1) => v.toLocaleString('de-DE', { minimumFractionDigits: d, maximumFractionDigits: d });
+const size = (b) => b >= 1e12 ? num(b / 1e12) + ' TB' : b >= 1e9 ? num(b / 1e9) + ' GB' : num(b / 1e6, 0) + ' MB';
+const span = (s) => s < 60 ? 'unter 1 Min.' : s < 3600 ? Math.round(s / 60) + ' Min.' : s < 86400 ? Math.floor(s / 3600) + ' Std. ' + Math.round(s % 3600 / 60) + ' Min.' : Math.round(s / 86400) + ' Tage';
+const icon = (d) => { const s = document.createElementNS('http://www.w3.org/2000/svg', 'svg'), p = document.createElementNS('http://www.w3.org/2000/svg', 'path'); s.setAttribute('viewBox', '0 0 24 24'); p.setAttribute('d', d); s.append(p); return s; };
+const make = (tag, cls, text) => { const e = document.createElement(tag); if (cls) e.className = cls; if (text) e.textContent = text; return e; };
+let wanted = false, stop = false, timer; // wanted: Einstellungen von Hand geöffnet, stop: Code falsch, nicht weiter probieren
+const ask = async (path, body) => { const r = await chrome.runtime.sendMessage({ type: 'api', path, body }); if (!r?.ok) throw Object.assign(new Error(r?.m || 'Keine Verbindung.'), { status: r?.s }); return r.j; };
+function off(title, text) { $('dot').className = 'er'; $('state').textContent = title; $('where').textContent = text; $('live').hidden = true; $('setup').hidden = false; }
+$('gear').onclick = () => { wanted = !wanted; $('setup').hidden = !wanted; if (!wanted && !stop) poll(); };
+async function poll() {
+  clearTimeout(timer);
+  try {
+    const s = await ask('/api/uebersicht'), q = await ask('/api/captcha').catch(() => ({ captchas: [] })); // nacheinander: ein falscher Code zählt so nur einmal
+    const { url, away } = await chrome.storage.local.get(['url', 'away']), site = away || s.base, paused = s.zustand.includes('PAUSE');
+    const running = !paused && !['IDLE', 'STOPPED_STATE', 'STOPPING', ''].includes(s.zustand);
+    $('dot').className = 'ok'; $('state').textContent = 'Verbunden'; $('where').textContent = [s.name, s.base === url ? 'Heimnetz' : 'unterwegs', running ? 'lädt' : paused ? 'pausiert' : 'angehalten'].filter(Boolean).join(' · ');
+    $('speed').textContent = num(s.tempo / 1e6); $('info').textContent = s.anzahl ? [s.aktiv + ' aktiv', s.wartend + ' wartend', s.rest && 'noch ' + span(s.rest)].filter(Boolean).join(' · ') : 'Keine Downloads';
+    $('run').hidden = !s.admin; $('run').title = running ? 'Downloads anhalten' : 'Downloads starten'; $('run').setAttribute('aria-label', $('run').title); $('run').replaceChildren(icon(running ? 'M9 5v14M15 5v14' : 'M7 5l12 7-12 7z'));
+    $('run').onclick = async () => { $('run').disabled = true; try { await ask('/api/uebersicht', { aktion: running ? 'pause' : 'start' }); } catch (e) { $('info').textContent = e.message; } $('run').disabled = false; setTimeout(poll, 400); };
+    $('packs').replaceChildren(...s.pakete.filter((p) => !p.fertig).slice(0, 3).map((p) => {
+      const pct = p.gesamt ? Math.min(100, p.geladen / p.gesamt * 100) : 0, e = make('div', 'pk'), f = make('i'); f.style.width = pct + '%'; e.title = p.name;
+      e.append(f, make('b', '', p.name), make('small', '', [Math.floor(pct) + ' %', size(p.gesamt), !p.an ? 'übersprungen' : p.laeuft ? size(p.tempo) + '/s' : 'wartet'].join(' · '))); return e;
+    }));
+    $('ask').hidden = !q.captchas.length; $('ask').textContent = q.captchas.length > 1 ? q.captchas.length + ' Fragen beantworten' : (q.captchas[0]?.titel || 'Captcha wartet') + ' – beantworten';
+    $('free').textContent = s.frei === null ? '' : size(s.frei) + ' frei';
+    $('page').href = site + '/'; $('dls').href = site + '/listen#downloads'; $('lgs').href = site + '/listen#sammler';
+    $('live').hidden = false; $('setup').hidden = !wanted;
+  } catch (e) {
+    if (e.status === 401 || e.status === 429) stop = true;
+    off('Nicht verbunden', e.message);
+  }
+  if (!stop) timer = setTimeout(poll, 2500);
+}
+$('ask').onclick = () => { chrome.runtime.sendMessage({ type: 'fenster' }); window.close(); };
+
 const sites = (a = []) => {
   $('sites').textContent = a.length ? "Click'n'Load immer erlaubt für: " + a.join(', ') : '';
   $('reset').hidden = !a.length;
@@ -9,6 +45,7 @@ chrome.storage.local.get(['url', 'away', 'code', 'allowed', 'captchas']).then((s
   $('code').value = s.code || '';
   $('caps').checked = s.captchas !== false;
   sites(s.allowed);
+  s.code ? poll() : off('Noch nicht verbunden', 'Bitte Adresse und Kopplungscode eintragen');
 });
 const origin = (raw, scheme) => {
   raw = raw.trim();
@@ -25,7 +62,9 @@ $('save').onclick = async () => {
   $('away').value = away;
   await chrome.storage.local.set({ url, away, code: $('code').value.trim() });
   $('msg').textContent = 'Teste …';
-  $('msg').textContent = (await chrome.runtime.sendMessage({ type: 'test' })).m;
+  const r = await chrome.runtime.sendMessage({ type: 'test' });
+  $('msg').textContent = r.m;
+  if (r.s !== 401 && r.s !== 429) { stop = false; wanted = false; await poll(); }
 };
 $('caps').onchange = () => chrome.storage.local.set({ captchas: $('caps').checked });
 $('reset').onclick = async () => { await chrome.storage.local.remove('allowed'); sites(); };
