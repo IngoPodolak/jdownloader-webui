@@ -1,5 +1,11 @@
 # Änderungen
 
+## 26.09.1-9
+
+- Neu: Downloadliste und Linksammler direkt in der Weboberfläche, nach Paketen gruppiert, mit Auswahl einzelner Dateien, Zielordner und Priorität je Paket.
+- Neu: wichtigste Einstellungen (gleichzeitige Downloads, Tempolimit).
+- Alle Unterseiten im selben Design mit gemeinsamer Leiste.
+
 ## 26.09.1-8
 
 - Ein in JDownloader geänderter Downloadordner bleibt nach einem Neustart erhalten.

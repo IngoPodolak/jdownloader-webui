@@ -1,19 +1,10 @@
 <!doctype html><html lang="de"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
-<title>JDownloader</title><link rel="stylesheet" href="/design.css"><script src="/design.js"></script>
-<svg hidden><defs>
-<symbol id="i-dl" viewBox="0 0 24 24"><path d="M12 4v11m0 0-4.5-4.5M12 15l4.5-4.5M5 20h14"/></symbol><symbol id="i-open" viewBox="0 0 24 24"><path d="M4 5h16v14H4zM4 9h16"/></symbol>
-<symbol id="i-puzzle" viewBox="0 0 24 24"><path d="M9 4h4v3a2 2 0 1 0 4 0h3v5h-3a2 2 0 1 0 0 4h3v4H4V9h3a2 2 0 1 0 2-2z"/></symbol><symbol id="i-book" viewBox="0 0 24 24"><path d="M7 4h10v16l-5-4-5 4z"/></symbol>
-<symbol id="i-link" viewBox="0 0 24 24"><path d="M10 14a4 4 0 0 0 6 0l3-3a4 4 0 0 0-6-6l-1 1M14 10a4 4 0 0 0-6 0l-3 3a4 4 0 0 0 6 6l1-1"/></symbol><symbol id="i-key" viewBox="0 0 24 24"><path d="M8 15a4 4 0 1 1 3.5-6H21v4h-3v3h-3v-3h-3.5A4 4 0 0 1 8 15z"/></symbol>
-<symbol id="i-pause" viewBox="0 0 24 24"><path d="M9 5v14M15 5v14"/></symbol><symbol id="i-play" viewBox="0 0 24 24"><path d="M7 5l12 7-12 7z"/></symbol><symbol id="i-check" viewBox="0 0 24 24"><path d="M5 13l4 4L19 7"/></symbol>
-<symbol id="i-plus" viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></symbol><symbol id="i-look" viewBox="0 0 24 24"><path d="M12 3a9 9 0 1 0 0 18zM12 3a9 9 0 0 1 0 18M12 8h7M12 12h9M12 16h7"/></symbol>
-<symbol id="i-clock" viewBox="0 0 24 24"><path d="M12 3a9 9 0 1 0 0 18 9 9 0 0 0 0-18zM12 7v5l3 2"/></symbol><symbol id="i-disk" viewBox="0 0 24 24"><path d="M5 6c0-3 14-3 14 0v12c0 3-14 3-14 0zM5 12c0 3 14 3 14 0"/></symbol>
-<symbol id="i-x" viewBox="0 0 24 24"><path d="M6 6l12 12M18 6L6 18"/></symbol><symbol id="i-out" viewBox="0 0 24 24"><path d="M10 4H5v16h5M14 8l4 4-4 4M18 12H9"/></symbol><symbol id="i-pc" viewBox="0 0 24 24"><path d="M4 5h16v11H4zM9 20h6M12 16v4"/></symbol>
-<symbol id="i-home" viewBox="0 0 24 24"><path d="M4 11l8-7 8 7v9H4z"/></symbol></defs></svg>
+<title>JDownloader</title><link rel="stylesheet" href="/design.css"><script src="/design.js"></script><body>
 <div class="wrap"><header><div><h1>JDownloader</h1><span class="mu" id="sub">Verbinde …</span></div>
 <a class="ic" id="out" href="/abmelden" aria-label="Abmelden" hidden><svg><use href="#i-out"/></svg></a></header>
 <div class="cols"><div class="col">
 <section class="card"><div class="speed"><div><div class="big"><b id="sp">0,0</b><span id="un">MB/s</span></div><p class="mu" id="info" style="margin-top:8px">&nbsp;</p></div><div id="clock" style="flex:none"><span></span><small></small></div><button class="ic wa" id="run" aria-label="Downloads starten oder anhalten" hidden></button></div><svg class="graph" viewBox="0 0 595 150" preserveAspectRatio="none" role="img" aria-label="Tempo der letzten 10 Minuten"><defs><linearGradient id="g" x1="0" y1="0" x2="0" y2="1"><stop stop-color="var(--ac)" stop-opacity=".42"/><stop offset="1" stop-color="var(--ac)" stop-opacity="0"/></linearGradient></defs><path id="ga" fill="url(#g)"/><path id="gl" fill="none" stroke="var(--ac)" stroke-width="2.5" vector-effect="non-scaling-stroke"/></svg></section>
-<div class="sep" id="dls">Downloads</div><div class="col" id="list"></div></div>
+<div class="sep" id="dls">Downloads<a href="/listen#downloads" class="mu" style="order:2;font-weight:500">alle anzeigen</a></div><div class="col" id="list"></div></div>
 <div class="col"><div class="pill" id="disk" hidden><span class="ic"><svg><use href="#i-disk"/></svg></span><span class="t"><b id="free"></b><small id="dir"></small></span></div>
 <div class="sep">Links senden</div>
 <button id="drop" data-pop="p-add"><span class="ic ac"><svg><use href="#i-plus"/></svg></span><b>Links hierher ziehen</b><small>oder antippen und einfügen · auch .dlc und .txt</small></button>
@@ -23,45 +14,15 @@
 <a class="pill" href="/waechter"><span class="ic"><svg><use href="#i-clock"/></svg></span><span class="t"><b>Link-Wächter</b><small>öffnen</small></span></a></div>
 <button class="pill" data-pop="p-cnl" id="cnl"><span class="ic"><svg><use href="#i-pc"/></svg></span><span class="t"><b>Click'n'Load ohne Erweiterung</b><small>Windows, nur im Heimnetz</small></span></button>
 </div></div></div>
-<dialog id="p-look" data-t="Theme" data-i="look"><div class="col" id="themes"></div></dialog>
 <dialog id="p-add" data-t="Links einfügen" data-i="plus"><textarea id="links" aria-label="Links" placeholder="https://… (eine Adresse pro Zeile)"></textarea><button class="cta" id="send">Senden</button></dialog>
 <dialog id="p-code" data-t="Kopplungscode" data-i="key"><p>Damit verbindest du Erweiterung und Lesezeichen. Er steht auch in Home Assistant unter <b>Einstellungen → Apps → JDownloader 2 → Protokoll</b>.</p><input type="text" id="code" placeholder="xxxx-xxxx-xxxx-xxxx" autocomplete="off" aria-label="Kopplungscode"><button class="cta" id="test">Speichern und testen</button></dialog>
 <dialog id="p-ext" data-t="Browser-Erweiterung" data-i="puzzle"><p>Für Chrome, Edge, Brave, Vivaldi und Opera: Rechtsklick „Mit JDownloader herunterladen“ und Click'n'Load.</p><ol><li>ZIP herunterladen und in einen Ordner entpacken, der dort bleiben kann.</li><li><code>chrome://extensions</code> öffnen und oben rechts den <b>Entwicklermodus</b> einschalten.</li><li><b>Entpackte Erweiterung laden</b> und den Ordner <code>jdownloader-link-bruecke</code> wählen.</li><li>Auf das Symbol klicken, Adressen und Kopplungscode eintragen. Diese Seite hat die Adresse <code id="here"></code>.</li></ol><a class="cta" href="/erweiterung.zip">Erweiterung herunterladen</a></dialog>
 <dialog id="p-bm" data-t="Lesezeichen" data-i="book"><p>Zieh den Knopf in die Lesezeichenleiste. Ein Klick darauf übernimmt die markierten Links einer Seite, ohne Markierung alle.</p><p class="mu">Es nutzt die Adresse, über die diese Seite gerade geöffnet ist.</p><a class="cta" id="bm" href="#">An JDownloader</a></dialog>
 <dialog id="p-cnl" data-t="Click'n'Load ohne Erweiterung" data-i="pc"><p>Einmalig unter Windows die <b>Eingabeaufforderung als Administrator</b> öffnen und ausführen:</p><pre id="on"></pre><p>Rückgängig machen:</p><pre>netsh interface portproxy delete v4tov4 listenaddress=127.0.0.1 listenport=9666</pre><p>Auf diesem PC darf dann kein eigener JDownloader laufen. Beim ersten Mal je Webseite fragt JDownloader in seiner Oberfläche nach.</p></dialog>
-<nav id="dock" aria-label="Schnellzugriff"><button class="ic" id="home" aria-label="Nach oben"><svg><use href="#i-home"/></svg></button><button class="ic" id="godl" aria-label="Zu den Downloads"><svg><use href="#i-dl"/></svg></button>
-<a class="cta" id="ui" href="/jd/" hidden><svg><use href="#i-open"/></svg>JDownloader</a><button class="ic" data-pop="p-add" aria-label="Links einfügen"><svg><use href="#i-link"/></svg></button><button class="ic" data-pop="p-look" aria-label="Theme wählen"><svg><use href="#i-look"/></svg></button></nav>
 <div id="over" hidden>Loslassen zum Senden</div>
 <div id="toast" role="status" hidden></div>
+<script src="/app.js"></script>
 <script>
-const $ = (i) => document.getElementById(i), NS = 'http://www.w3.org/2000/svg';
-const icon = (n) => { const s = document.createElementNS(NS, 'svg'), u = document.createElementNS(NS, 'use'); u.setAttribute('href', '#i-' + n); s.append(u); return s; };
-const el = (tag, cls, ...kids) => { const e = document.createElement(tag); if (cls) e.className = cls; e.append(...kids); return e; };
-const num = (v, d = 1) => v.toLocaleString('de-DE', { minimumFractionDigits: d, maximumFractionDigits: d });
-const size = (b) => b >= 1e12 ? num(b / 1e12) + ' TB' : b >= 1e9 ? num(b / 1e9) + ' GB' : b >= 1e6 ? num(b / 1e6, 0) + ' MB' : num(b / 1e3, 0) + ' KB';
-const span = (s) => s < 60 ? 'unter 1 Min.' : s < 3600 ? Math.round(s / 60) + ' Min.' : s < 86400 ? Math.floor(s / 3600) + ' Std. ' + Math.round(s % 3600 / 60) + ' Min.' : Math.round(s / 86400) + ' Tage';
-let timer; const toast = (t, bad) => { $('toast').textContent = t; $('toast').className = bad ? 'er' : ''; $('toast').hidden = false; clearTimeout(timer); timer = setTimeout(() => $('toast').hidden = true, 4000); };
-
-for (const d of document.querySelectorAll('dialog')) {
-  const x = el('button', 'ic s', icon('x')); x.setAttribute('aria-label', 'Schließen'); x.onclick = () => d.close();
-  d.prepend(el('div', 'pill', el('span', 'ic ac', icon(d.dataset.i)), el('span', 't', el('b', '', d.dataset.t)), x));
-  d.onclick = (e) => { if (e.target === d) d.close(); };
-}
-for (const b of document.querySelectorAll('[data-pop]')) b.onclick = () => $(b.dataset.pop).showModal();
-const showThemes = () => $('themes').replaceChildren(...THEMES.map(([id, name, sub]) => {
-  const on = theme() === id, b = el('button', 'pill', el('span', 'ic' + (on ? ' ac' : ''), icon(on ? 'check' : 'look')), el('span', 't', el('b', '', name), el('small', '', sub)));
-  b.setAttribute('aria-pressed', on); b.onclick = () => { remember('theme', id); applyTheme(); showThemes(); }; return b;
-}));
-showThemes();
-
-async function api(path, body) {
-  let r;
-  try { r = await fetch(path, { method: body ? 'POST' : 'GET', headers: { 'X-Kopplungscode': remember('code'), ...(body && { 'Content-Type': 'application/json' }) }, body: body && JSON.stringify(body) }); }
-  catch { throw new Error('Keine Verbindung.'); }
-  const j = await r.json().catch(() => ({}));
-  if (!r.ok) throw Object.assign(new Error(j.meldung || 'Fehler ' + r.status), { status: r.status });
-  return j;
-}
 const act = async (body) => { try { toast((await api('/api/uebersicht', body)).meldung); } catch (e) { toast(e.message, true); } load(); };
 
 let running = false;
@@ -108,7 +69,7 @@ async function load() {
     for (const id of rows.keys()) if (!s.pakete.some((p) => p.id === id)) rows.delete(id);
     const items = s.pakete.map(row);
     if (!items.length) items.push(el('div', 'pill', el('span', 'ic', icon('check')), el('span', 't', el('b', '', 'Keine Downloads'), el('small', '', 'Die Liste ist leer.'))));
-    if (s.anzahl > s.pakete.length) items.push(el('p', 'mu', `und ${s.anzahl - s.pakete.length} weitere in der Oberfläche`));
+    if (s.anzahl > s.pakete.length) items.push(el('p', 'mu', `und ${s.anzahl - s.pakete.length} weitere in der Downloadliste`));
     if (items.length !== $('list').children.length || items.some((e, i) => e !== $('list').children[i])) $('list').replaceChildren(...items);
   } catch (e) { $('sub').textContent = e.message; $('run').hidden = true; if (e.status === 401 || e.status === 429) stop = true; }
   busy = false;
@@ -151,8 +112,6 @@ addEventListener('dragleave', () => { if (--depth <= 0 && depth > -1000) over(fa
 addEventListener('dragover', (e) => { if (wanted(e)) e.preventDefault(); });
 addEventListener('drop', (e) => { if (e.target.closest?.('textarea,input')) return over(false); e.preventDefault(); const own = depth < -1000; over(false); if (!own) take(dropped(e.dataTransfer), [...e.dataTransfer.files]); });
 addEventListener('paste', (e) => { if (e.target.closest?.('textarea,input') || document.querySelector('dialog[open]')) return; const l = e.clipboardData.getData('text').match(LINK); if (l) { $('links').value = [...new Set(l)].join('\n'); $('p-add').showModal(); } });
-$('home').onclick = () => scrollTo({ top: 0, behavior: 'smooth' });
-$('godl').onclick = () => $('dls').scrollIntoView({ behavior: 'smooth' });
 const tick = () => { const n = new Date(), [a, z] = $('clock').children; a.textContent = n.toLocaleTimeString('de-DE', { hour: '2-digit', minute: '2-digit' }); z.textContent = n.toLocaleDateString('de-DE', { weekday: 'long' }); };
 tick(); setInterval(tick, 10000);
 $('here').textContent = location.origin;
@@ -160,5 +119,5 @@ $('bm').href = "javascript:(()=>{const s=getSelection(),n=!s||s.isCollapsed,u=[.
 $('bm').onclick = (e) => { e.preventDefault(); toast('Bitte in die Lesezeichenleiste ziehen.'); };
 $('cnl').hidden = !/^[\d.]+$|\.local$|^[^.]+$/.test(location.hostname);
 $('on').textContent = 'netsh interface portproxy add v4tov4 listenaddress=127.0.0.1 listenport=9666 connectaddress=' + (/^\d+(\.\d+){3}$/.test(location.hostname) ? location.hostname : 'IP-VON-HOME-ASSISTANT') + ' connectport=' + (location.port || 80);
-fetch('/api/ich').then((r) => r.json()).then((j) => { if (j.angemeldet) { remember('code', j.code); $('ui').hidden = $('out').hidden = false; } }).catch(() => {}).finally(() => { $('code').value = remember('code'); load(); });
+ready.then((j) => { $('out').hidden = !j.angemeldet; $('code').value = remember('code'); load(); });
 </script></html>

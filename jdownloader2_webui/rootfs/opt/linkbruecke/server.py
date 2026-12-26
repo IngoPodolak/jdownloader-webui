@@ -14,6 +14,7 @@ from pathlib import Path
 from urllib.parse import parse_qs, urlencode, urlsplit
 
 import anmeldung
+import listen
 import uebersicht
 import waechter
 
@@ -264,12 +265,12 @@ class Handler(BaseHTTPRequestHandler):
             ok = self.signed_in()
             return self.send(200, {"angemeldet": ok, "anmeldung": bool(anmeldung.ha_url()),
                                    "code": self.server.code if ok else ""})
-        if path in ("/", "/waechter") and anmeldung.ha_url() and not self.signed_in():
+        if path in ("/", "/waechter", "/listen") and anmeldung.ha_url() and not self.signed_in():
             return self.ask_login(path)
-        if path in ("/", "/senden", "/waechter"):
+        if path in ("/", "/senden", "/waechter", "/listen"):
             page = "index.html" if path == "/" else path[1:] + ".html"
             return self.send(200, (HERE / page).read_bytes(), "text/html; charset=utf-8")
-        if path in ("/design.css", "/design.js"):
+        if path in ("/design.css", "/design.js", "/app.js"):
             kind = "text/css" if path.endswith("css") else "text/javascript"
             return self.send(200, (HERE / path[1:]).read_bytes(), kind + "; charset=utf-8")
         if path == "/erweiterung.zip":
@@ -285,6 +286,16 @@ class Handler(BaseHTTPRequestHandler):
                 return self.send(400, {"ok": False})
             proof = hmac.new(self.server.code.encode(), b"ping:" + nonce.encode(), hashlib.sha256).hexdigest()
             return self.send(200, {"ok": True, "beweis": proof})
+        if path in ("/api/liste", "/api/dateien", "/api/einstellungen"):
+            if not self.authorized():
+                return
+            q = parse_qs(urlsplit(self.path).query)
+            art = q.get("art", [""])[0]
+            if path == "/api/liste":
+                return self.watch(lambda w: listen.packages(art))
+            if path == "/api/dateien":
+                return self.watch(lambda w: listen.files(art, q.get("paket", [""])[0]))
+            return self.watch(lambda w: listen.settings())
         if path == "/api/uebersicht":
             if not self.authorized():
                 return
@@ -317,7 +328,7 @@ class Handler(BaseHTTPRequestHandler):
             return self.native("POST")
         if path.startswith("/jd/"):
             return self.surface()
-        if path not in ("/api/add", "/api/cnl", "/api/waechter", "/api/uebersicht"):
+        if path not in ("/api/add", "/api/cnl", "/api/waechter", "/api/uebersicht", "/api/liste", "/api/einstellungen"):
             self.close_connection = True
             return self.send(404, {"ok": False, "meldung": "Nicht gefunden."})
         if not self.authorized():
@@ -328,6 +339,9 @@ class Handler(BaseHTTPRequestHandler):
             assert isinstance(data, dict)
         except (ValueError, AssertionError):
             return self.send(400, {"ok": False, "meldung": "Ungültige Anfrage."})
+        if path in ("/api/liste", "/api/einstellungen"):
+            action = listen.act if path == "/api/liste" else listen.save_settings
+            return self.watch(lambda w: {"ok": True, "meldung": action(data)})
         if path == "/api/uebersicht":
             return self.watch(lambda w: {"ok": True, "meldung": self.server.overview.act(data)})
         if path == "/api/waechter":

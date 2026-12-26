@@ -1,0 +1,45 @@
+// Gemeinsame Bausteine aller Seiten: Symbole, Leiste, Pop-ups, Theme-Auswahl, Anfragen
+document.body.insertAdjacentHTML('afterbegin', `<svg hidden><defs>
+<symbol id="i-dl" viewBox="0 0 24 24"><path d="M12 4v11m0 0-4.5-4.5M12 15l4.5-4.5M5 20h14"/></symbol><symbol id="i-open" viewBox="0 0 24 24"><path d="M4 5h16v14H4zM4 9h16"/></symbol>
+<symbol id="i-puzzle" viewBox="0 0 24 24"><path d="M9 4h4v3a2 2 0 1 0 4 0h3v5h-3a2 2 0 1 0 0 4h3v4H4V9h3a2 2 0 1 0 2-2z"/></symbol><symbol id="i-book" viewBox="0 0 24 24"><path d="M7 4h10v16l-5-4-5 4z"/></symbol>
+<symbol id="i-link" viewBox="0 0 24 24"><path d="M10 14a4 4 0 0 0 6 0l3-3a4 4 0 0 0-6-6l-1 1M14 10a4 4 0 0 0-6 0l-3 3a4 4 0 0 0 6 6l1-1"/></symbol><symbol id="i-key" viewBox="0 0 24 24"><path d="M8 15a4 4 0 1 1 3.5-6H21v4h-3v3h-3v-3h-3.5A4 4 0 0 1 8 15z"/></symbol>
+<symbol id="i-pause" viewBox="0 0 24 24"><path d="M9 5v14M15 5v14"/></symbol><symbol id="i-play" viewBox="0 0 24 24"><path d="M7 5l12 7-12 7z"/></symbol><symbol id="i-check" viewBox="0 0 24 24"><path d="M5 13l4 4L19 7"/></symbol>
+<symbol id="i-plus" viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></symbol><symbol id="i-look" viewBox="0 0 24 24"><path d="M12 3a9 9 0 1 0 0 18zM12 3a9 9 0 0 1 0 18M12 8h7M12 12h9M12 16h7"/></symbol>
+<symbol id="i-clock" viewBox="0 0 24 24"><path d="M12 3a9 9 0 1 0 0 18 9 9 0 0 0 0-18zM12 7v5l3 2"/></symbol><symbol id="i-disk" viewBox="0 0 24 24"><path d="M5 6c0-3 14-3 14 0v12c0 3-14 3-14 0zM5 12c0 3 14 3 14 0"/></symbol>
+<symbol id="i-x" viewBox="0 0 24 24"><path d="M6 6l12 12M18 6L6 18"/></symbol><symbol id="i-out" viewBox="0 0 24 24"><path d="M10 4H5v16h5M14 8l4 4-4 4M18 12H9"/></symbol><symbol id="i-pc" viewBox="0 0 24 24"><path d="M4 5h16v11H4zM9 20h6M12 16v4"/></symbol>
+<symbol id="i-home" viewBox="0 0 24 24"><path d="M4 11l8-7 8 7v9H4z"/></symbol><symbol id="i-list" viewBox="0 0 24 24"><path d="M9 6h11M9 12h11M9 18h11M4.5 6h.01M4.5 12h.01M4.5 18h.01"/></symbol><symbol id="i-cog" viewBox="0 0 24 24"><path d="M4 7h10M18 7h2M4 17h2M10 17h10M16 5v4M8 15v4"/></symbol><symbol id="i-more" viewBox="0 0 24 24"><path d="M5 11.5v1M12 11.5v1M19 11.5v1"/></symbol><symbol id="i-trash" viewBox="0 0 24 24"><path d="M5 7h14M10 4h4M7 7l1 13h8l1-13"/></symbol><symbol id="i-find" viewBox="0 0 24 24"><path d="M10.5 4a6.5 6.5 0 1 0 0 13 6.5 6.5 0 0 0 0-13zM15.5 15.5L20 20"/></symbol><symbol id="i-off" viewBox="0 0 24 24"><path d="M12 7v6M12 17h.01M12 3a9 9 0 1 0 0 18 9 9 0 0 0 0-18z"/></symbol></defs></svg>`);
+document.body.insertAdjacentHTML('beforeend', `<dialog id="p-look" data-t="Theme" data-i="look"><div class="col" id="themes"></div></dialog><nav id="dock" aria-label="Seiten"><a class="ic" href="/" data-p="/" aria-label="Startseite"><svg><use href="#i-home"/></svg></a><a class="ic" href="/listen#downloads" data-p="downloads" aria-label="Downloads"><svg><use href="#i-dl"/></svg></a><a class="cta" id="ui" href="/jd/" hidden><svg><use href="#i-open"/></svg>JDownloader</a><a class="ic" href="/listen#sammler" data-p="sammler" aria-label="Linksammler"><svg><use href="#i-link"/></svg></a><button class="ic" data-pop="p-look" aria-label="Theme wählen"><svg><use href="#i-look"/></svg></button></nav>`);
+if (!document.getElementById('toast')) document.body.insertAdjacentHTML('beforeend', '<div id="toast" role="status" hidden></div>');
+const $ = (i) => document.getElementById(i), NS = 'http://www.w3.org/2000/svg';
+const icon = (n) => { const s = document.createElementNS(NS, 'svg'), u = document.createElementNS(NS, 'use'); u.setAttribute('href', '#i-' + n); s.append(u); return s; };
+const el = (tag, cls, ...kids) => { const e = document.createElement(tag); if (cls) e.className = cls; e.append(...kids); return e; };
+const num = (v, d = 1) => v.toLocaleString('de-DE', { minimumFractionDigits: d, maximumFractionDigits: d });
+const size = (b) => b >= 1e12 ? num(b / 1e12) + ' TB' : b >= 1e9 ? num(b / 1e9) + ' GB' : b >= 1e6 ? num(b / 1e6, 0) + ' MB' : num(b / 1e3, 0) + ' KB';
+const span = (s) => s < 60 ? 'unter 1 Min.' : s < 3600 ? Math.round(s / 60) + ' Min.' : s < 86400 ? Math.floor(s / 3600) + ' Std. ' + Math.round(s % 3600 / 60) + ' Min.' : Math.round(s / 86400) + ' Tage';
+let timer; const toast = (t, bad) => { $('toast').textContent = t; $('toast').className = bad ? 'er' : ''; $('toast').hidden = false; const p = $('toast'); if (p.showPopover) { p.popover = 'manual'; if (p.matches(':popover-open')) p.hidePopover(); p.showPopover(); } clearTimeout(timer); timer = setTimeout(() => $('toast').hidden = true, 4000); };
+
+for (const d of document.querySelectorAll('dialog')) {
+  const x = el('button', 'ic s', icon('x')); x.setAttribute('aria-label', 'Schließen'); x.onclick = () => d.close();
+  d.prepend(el('div', 'pill', el('span', 'ic ac', icon(d.dataset.i)), el('span', 't', el('b', '', d.dataset.t)), x));
+  d.onclick = (e) => { if (e.target === d) d.close(); };
+}
+for (const b of document.querySelectorAll('[data-pop]')) b.onclick = () => $(b.dataset.pop).showModal();
+const showThemes = () => $('themes').replaceChildren(...THEMES.map(([id, name, sub]) => {
+  const on = theme() === id, b = el('button', 'pill', el('span', 'ic' + (on ? ' ac' : ''), icon(on ? 'check' : 'look')), el('span', 't', el('b', '', name), el('small', '', sub)));
+  b.setAttribute('aria-pressed', on); b.onclick = () => { remember('theme', id); applyTheme(); showThemes(); }; return b;
+}));
+showThemes();
+
+async function api(path, body) {
+  let r;
+  try { r = await fetch(path, { method: body ? 'POST' : 'GET', headers: { 'X-Kopplungscode': remember('code'), ...(body && { 'Content-Type': 'application/json' }) }, body: body && JSON.stringify(body) }); }
+  catch { throw new Error('Keine Verbindung.'); }
+  const j = await r.json().catch(() => ({}));
+  if (!r.ok) throw Object.assign(new Error(j.meldung || 'Fehler ' + r.status), { status: r.status });
+  return j;
+}
+
+const markDock = () => { const here = location.pathname === '/listen' ? location.hash.slice(1) || 'downloads' : location.pathname; for (const a of document.querySelectorAll('#dock [data-p]')) { const on = a.dataset.p === here; a.classList.toggle('ac', on); on ? a.setAttribute('aria-current', 'page') : a.removeAttribute('aria-current'); } };
+markDock(); addEventListener('hashchange', markDock);
+// Nach der Anmeldung mit Home Assistant ist der Code automatisch da
+const ready = fetch('/api/ich').then((r) => r.json()).then((j) => { if (j.angemeldet) { remember('code', j.code); $('ui').hidden = false; } return j; }).catch(() => ({}));

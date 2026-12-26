@@ -14,7 +14,7 @@ UI = ("127.0.0.1", int(os.environ.get("LB_UI_PORT", "5800")))
 INTERNAL = os.environ.get("LB_HA_INTERN", "http://homeassistant:8123")
 COOKIE, STATE = "jdlb_sitzung", "jdlb_anmeldung"
 DAYS = 14
-PAGES = ("/", "/jd/", "/waechter")
+PAGES = ("/", "/jd/", "/waechter", "/listen")
 HOP = {"connection", "keep-alive", "proxy-authenticate", "proxy-authorization", "te", "trailer",
        "transfer-encoding", "upgrade", "content-length"}
 

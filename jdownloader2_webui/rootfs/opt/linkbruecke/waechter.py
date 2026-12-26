@@ -67,7 +67,7 @@ def clean_folder(value, name):
     if not value:
         value = posixpath.join(default_folder(), re.sub(r'[\\/:*?"<>|\x00-\x1f]+', "_", name).strip(" .") or "Download")
     value = posixpath.normpath(value.strip())
-    if not any(value.startswith(r.rstrip("/") + "/") for r in ROOTS + (posixpath.dirname(default_folder()),)):
+    if not any(value.startswith(r.rstrip("/") + "/") for r in ROOTS + (posixpath.dirname(default_folder()),) if r.strip("/")):
         raise WatchError("Der Zielordner muss unter /media oder /share liegen.")
     return value
 
