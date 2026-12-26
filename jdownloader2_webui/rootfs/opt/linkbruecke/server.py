@@ -20,6 +20,7 @@ import besitz
 import captcha
 import hintergrund
 import listen
+import freigaben
 import ordner
 import uebersicht
 import verwaltung
@@ -214,9 +215,9 @@ class Handler(BaseHTTPRequestHandler):
             return self.notice(403, "Für die Oberfläche bitte zuerst in den App-Optionen die Adresse von Home Assistant (ha_url) eintragen.")
         websocket = (self.headers.get("Upgrade") or "").lower() == "websocket"
         me = self.signed_in()
-        if me and not me.admin:
+        if me and not me.surface:
             self.close_connection = True
-            return self.notice(403, "Die JDownloader-Oberfläche können nur Administratoren öffnen.")
+            return self.notice(403, "Die JDownloader-Oberfläche ist für dich nicht freigeschaltet. Ein Administrator kann das unter Verwaltung → Benutzer ändern.")
         if not me:
             self.close_connection = True
             if websocket or self.command != "GET" or urlsplit(self.path).path != "/jd/":
@@ -230,7 +231,7 @@ class Handler(BaseHTTPRequestHandler):
         try:
             if websocket:
                 started = True
-                return anmeldung.tunnel(self, self.path[3:])
+                return anmeldung.tunnel(self, self.path[3:], lambda: getattr(self.server.users.by_id(me.id), "surface", False))
             return anmeldung.proxy(self, self.path[3:], body)
         except (OSError, http.client.HTTPException):
             self.close_connection = True
@@ -265,7 +266,8 @@ class Handler(BaseHTTPRequestHandler):
             except anmeldung.LoginError as e:
                 return self.notice(403, str(e))
             self.server.users.signed_in(user["id"], user["name"], user["admin"])
-            if page in ("/jd/", "/waechter") and not user["admin"]:
+            me = self.server.users.by_id(user["id"])
+            if page == "/jd/" and not (me and me.surface) or page == "/waechter" and not user["admin"]:
                 page = "/"
             return self.redirect(page, (anmeldung.COOKIE, session, anmeldung.DAYS * 86400), (anmeldung.STATE, "", 0))
         if path == "/abmelden":
@@ -276,7 +278,7 @@ class Handler(BaseHTTPRequestHandler):
             if not me and self.headers.get("X-Kopplungscode"):
                 me = self.who()[0]
             if me:
-                answer.update(name=me.name, admin=me.admin, id=me.id, ordner=me.base())
+                answer.update(name=me.name, admin=me.admin, id=me.id, ordner=me.base(), oberflaeche=me.surface)
             return self.send(200, answer)
         if path in ("/", "/waechter", "/listen", "/verwaltung") and anmeldung.ha_url() and not self.signed_in():
             return self.ask_login(path)
@@ -308,7 +310,7 @@ class Handler(BaseHTTPRequestHandler):
             "/api/dateien": lambda me: listen.files(art, package, owners, me, everything, q.get("vorschlag") == "1"),
             "/api/archive": lambda me: listen.archives(art, package, owners, me, everything),
             "/api/varianten": lambda me: listen.variants(q.get("datei", ""), owners, me, everything),
-            "/api/ordner": lambda me: ordner.children(me, q["pfad"]) if q.get("pfad") else ordner.listing(me),
+            "/api/ordner": lambda me: ordner.browse(me, q.get("pfad", "")) if q.get("blaettern") == "1" else ordner.children(me, q["pfad"]) if q.get("pfad") else ordner.listing(me),
             "/api/captcha": lambda me: captcha.detail(q["id"], owners, me) if q.get("id") else captcha.listing(owners, me, everything),
             "/api/uebersicht": lambda me: self.server.overview.data(owners, me, everything),
             "/api/design": lambda me: hintergrund.design(),
@@ -429,6 +431,7 @@ def main():
     srv = ThreadingHTTPServer(("0.0.0.0", PORT), Handler)
     srv.daemon_threads = True
     srv.users = benutzer.Users()
+    freigaben.ask()
     srv.owners = besitz.Owners(srv.users)
     srv.limit = FailLimit()
     srv.login = anmeldung.Login()

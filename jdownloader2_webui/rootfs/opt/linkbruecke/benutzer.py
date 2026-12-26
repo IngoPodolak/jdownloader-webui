@@ -2,7 +2,7 @@
 import hmac, json, os, re, secrets, threading, time
 from pathlib import Path
 
-import anmeldung
+import anmeldung, freigaben
 from waechter import WatchError, clean_folder, default_folder
 
 FILE = Path(os.environ.get("LB_USERS", "/config/linkbruecke_benutzer.json"))
@@ -40,6 +40,10 @@ def load_code():
     return code
 
 
+def inside(path, folder):
+    return path == folder or path.startswith(folder.rstrip("/") + "/")
+
+
 class Me:
     """Wer fragt. id "" ist der Hauptcode, solange ihn noch kein Administrator uebernommen hat."""
 
@@ -48,19 +52,28 @@ class Me:
         self.id, self.name = uid, data.get("name") or ""
         self.admin, self.main = data.get("admin") is True, data.get("haupt") is True
         self.folder, self.notify = data.get("ordner") or "", data.get("melden") or ""
+        self.shares = [p for p in data.get("freigaben") or [] if isinstance(p, str)]
+        self.surface = data["oberflaeche"] is True if "oberflaeche" in data else self.admin  # JDownloader selbst unter /jd/
 
     def base(self):
-        """Eigener Ordner; Benutzer ohne Adminrechte duerfen nur dorthin laden."""
+        """Eigener Ordner, in den ohne andere Wahl geladen wird. Bei Administratoren leer, wenn der Standard gilt."""
         if self.folder or self.admin:
             return self.folder
         name = re.sub(r'[\\/:*?"<>|\x00-\x1f]+', "_", self.name).strip(" .") or "Benutzer-" + self.id[:6]
         return default_folder().rstrip("/") + "/" + name
 
     def allow_folder(self, path):
+        """Administratoren jeden Ordner, alle anderen nur freigegebene, auch nicht ueber Verknuepfungen darin."""
         path = clean_folder(path, "")
-        if not self.admin and path != self.base() and not path.startswith(self.base() + "/"):
-            raise Forbidden(f"Du kannst nur Ordner in {self.base()} wählen.")
+        if not self.admin:
+            areas = self.areas()
+            if not any(inside(path, a) for a in areas) or not any(inside(os.path.realpath(path), os.path.realpath(a)) for a in areas):
+                raise Forbidden("Dieser Ordner ist für dich nicht freigegeben.")
         return path
+
+    def areas(self):
+        """Eigener Ordner, Freigaben aus der Verwaltung und aus RAIDPool."""
+        return list(dict.fromkeys([self.base(), *self.shares, *freigaben.of(self.id)]))
 
     def need_admin(self):
         if not self.admin:
@@ -132,6 +145,7 @@ class Users:
         with self.lock:
             return [{"id": uid, "name": u.get("name") or "Benutzer", "admin": u.get("admin") is True, "haupt": u.get("haupt") is True,
                      "ordner": u.get("ordner") or "", "basis": Me(uid, u).base() or default_folder(), "melden": u.get("melden") or "",
+                     "freigaben": u.get("freigaben") or [], "raidpool": freigaben.of(uid), "oberflaeche": Me(uid, u).surface,
                      "zuletzt": u.get("zuletzt") or 0, "gesperrt": not self._allowed(u)} for uid, u in self.all.items()]
 
     def new_code(self, uid):
@@ -149,12 +163,18 @@ class Users:
             raise WatchError("Diesen Benutzer gibt es nicht mehr.")
         return self.all[uid]
 
-    def change(self, uid, folder, notify):
+    def change(self, uid, folder, notify, shares=None, surface=None):
         with self.lock:
             u = self._get(uid)
             folder = clean_folder(folder, "") if folder.strip() else ""
             if notify and not re.fullmatch(r"(notify|persistent_notification)\.[a-z0-9_]+", notify):
                 raise WatchError("Unbekannter Benachrichtigungsdienst.")
+            if shares is not None:
+                if not isinstance(shares, list) or len(shares) > 50 or not all(isinstance(s, str) and s.strip() for s in shares):
+                    raise WatchError("Die Freigaben sind ungültig (höchstens 50 Ordner).")
+                u["freigaben"] = list(dict.fromkeys(clean_folder(s, "") for s in shares))
+            if isinstance(surface, bool):
+                u["oberflaeche"] = surface
             u.update(ordner=folder, melden=notify)
             self._save()
 

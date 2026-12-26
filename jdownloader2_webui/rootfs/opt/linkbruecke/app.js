@@ -8,7 +8,7 @@ document.body.insertAdjacentHTML('afterbegin', `<svg hidden><defs>
 <symbol id="i-clock" viewBox="0 0 24 24"><path d="M12 3a9 9 0 1 0 0 18 9 9 0 0 0 0-18zM12 7v5l3 2"/></symbol><symbol id="i-disk" viewBox="0 0 24 24"><path d="M5 6c0-3 14-3 14 0v12c0 3-14 3-14 0zM5 12c0 3 14 3 14 0"/></symbol>
 <symbol id="i-x" viewBox="0 0 24 24"><path d="M6 6l12 12M18 6L6 18"/></symbol><symbol id="i-out" viewBox="0 0 24 24"><path d="M10 4H5v16h5M14 8l4 4-4 4M18 12H9"/></symbol><symbol id="i-pc" viewBox="0 0 24 24"><path d="M4 5h16v11H4zM9 20h6M12 16v4"/></symbol>
 <symbol id="i-home" viewBox="0 0 24 24"><path d="M4 11l8-7 8 7v9H4z"/></symbol><symbol id="i-list" viewBox="0 0 24 24"><path d="M9 6h11M9 12h11M9 18h11M4.5 6h.01M4.5 12h.01M4.5 18h.01"/></symbol><symbol id="i-cog" viewBox="0 0 24 24"><path d="M4 7h10M18 7h2M4 17h2M10 17h10M16 5v4M8 15v4"/></symbol><symbol id="i-more" viewBox="0 0 24 24"><path d="M5 11.5v1M12 11.5v1M19 11.5v1"/></symbol><symbol id="i-trash" viewBox="0 0 24 24"><path d="M5 7h14M10 4h4M7 7l1 13h8l1-13"/></symbol><symbol id="i-down" viewBox="0 0 24 24"><path d="M6 9l6 6 6-6"/></symbol><symbol id="i-star" viewBox="0 0 24 24"><path d="M12 4l2.5 5.2 5.7.8-4.1 4 1 5.7L12 17l-5.1 2.7 1-5.7-4.1-4 5.7-.8z"/></symbol><symbol id="i-find" viewBox="0 0 24 24"><path d="M10.5 4a6.5 6.5 0 1 0 0 13 6.5 6.5 0 0 0 0-13zM15.5 15.5L20 20"/></symbol><symbol id="i-off" viewBox="0 0 24 24"><path d="M12 7v6M12 17h.01M12 3a9 9 0 1 0 0 18 9 9 0 0 0 0-18z"/></symbol></defs></svg>`);
-document.body.insertAdjacentHTML('beforeend', `<button id="capbtn" hidden></button><dialog id="p-cap" data-t="Captcha lösen" data-i="key"><div id="capbox"></div></dialog><dialog id="p-look" data-t="Theme" data-i="look"><div class="col" id="themes"></div></dialog><nav id="dock" aria-label="Seiten"><a class="ic" href="/" data-p="/" aria-label="Startseite"><svg><use href="#i-home"/></svg></a><a class="ic" href="/listen#downloads" data-p="downloads" aria-label="Downloads"><svg><use href="#i-dl"/></svg></a><a class="cta" id="ui" href="/jd/" hidden><svg><use href="#i-open"/></svg>JDownloader</a><a class="ic" href="/listen#sammler" data-p="sammler" aria-label="Linksammler"><svg><use href="#i-link"/></svg></a><button class="ic" data-pop="p-look" aria-label="Theme wählen"><svg><use href="#i-look"/></svg></button></nav>`);
+document.body.insertAdjacentHTML('beforeend', `<button id="capbtn" hidden></button><dialog id="p-cap" data-t="Captcha lösen" data-i="key"><div id="capbox"></div></dialog><dialog id="p-browse" data-t="Ordner wählen" data-i="dir"><div class="dir"><button type="button" class="ic s" id="b-up" aria-label="Eine Ebene nach oben"><svg><use href="#i-up"/></svg></button><b id="b-path"></b></div><input type="text" id="b-find" class="find" placeholder="In diesem Ordner suchen" aria-label="In diesem Ordner suchen" autocomplete="off" spellcheck="false"><div id="b-list" tabindex="-1" autofocus></div><button class="cta" id="b-ok">Diesen Ordner nehmen</button></dialog><dialog id="p-look" data-t="Theme" data-i="look"><div class="col" id="themes"></div></dialog><nav id="dock" aria-label="Seiten"><a class="ic" href="/" data-p="/" aria-label="Startseite"><svg><use href="#i-home"/></svg></a><a class="ic" href="/listen#downloads" data-p="downloads" aria-label="Downloads"><svg><use href="#i-dl"/></svg></a><a class="cta" id="ui" href="/jd/" hidden><svg><use href="#i-open"/></svg>JDownloader</a><a class="ic" href="/listen#sammler" data-p="sammler" aria-label="Linksammler"><svg><use href="#i-link"/></svg></a><button class="ic" data-pop="p-look" aria-label="Theme wählen"><svg><use href="#i-look"/></svg></button></nav>`);
 if (!document.getElementById('toast')) document.body.insertAdjacentHTML('beforeend', '<div id="toast" role="status" hidden></div>');
 const $ = (i) => document.getElementById(i), NS = 'http://www.w3.org/2000/svg';
 const icon = (n) => { const s = document.createElementNS(NS, 'svg'), u = document.createElementNS(NS, 'use'); u.setAttribute('href', '#i-' + n); s.append(u); return s; };
@@ -52,10 +52,30 @@ async function api(path, body) {
   return j;
 }
 
+// Ordner durchsuchen: Administratoren sehen alles, andere nur freigegebene Ordner
+let browseSeq = 0;
+function browse(start, done) {
+  let now = { pfad: '', ordner: [] };
+  const draw = () => {
+    const f = $('b-find').value.trim().toLowerCase(), hits = now.ordner.filter((o) => o.name.toLowerCase().includes(f)), max = 300;
+    $('b-list').replaceChildren(...hits.slice(0, max).map((o) => { const b = el('button', 'line go', el('span', 'ic s', icon('dir')), el('span', 't', el('b', '', o.name), el('small', '', o.info || ''))); b.type = 'button'; b.title = o.pfad; b.onclick = () => go(o.pfad); return b; }),
+      ...(hits.length ? [] : [el('p', 'mu', now.neu ? 'Dieser Ordner wird beim ersten Download angelegt.' : f ? 'Nichts gefunden.' : now.pfad ? 'Hier gibt es keine Unterordner.' : 'Für dich ist noch kein Ordner freigegeben.')]),
+      ...(hits.length > max || now.mehr ? [el('p', 'mu', 'Es gibt noch mehr Ordner. Bitte oben suchen.')] : []));
+  };
+  const go = async (path) => {
+    const my = ++browseSeq; $('b-list').setAttribute('aria-busy', 'true');
+    try { const j = await api('/api/ordner?blaettern=1&pfad=' + encodeURIComponent(path)); if (my !== browseSeq) return; now = j; } catch (e) { if (my === browseSeq) toast(e.message, true); return; } finally { if (my === browseSeq) $('b-list').removeAttribute('aria-busy'); }
+    $('b-path').textContent = $('b-path').title = now.pfad || 'Alle Ordner'; $('b-up').hidden = now.zurueck === null; $('b-ok').disabled = !now.waehlbar; $('b-find').value = ''; draw(); $('b-list').scrollTop = 0;
+  };
+  $('b-list').replaceChildren(el('p', 'mu', 'Lade …')); $('b-path').textContent = ''; $('b-up').hidden = true; $('b-ok').disabled = true; $('b-find').value = '';
+  $('b-find').oninput = draw; $('b-up').onclick = () => go(now.zurueck); $('b-ok').onclick = () => { $('p-browse').close(); done(now.pfad); };
+  $('p-browse').showModal(); go(start || '');
+}
+
 const markDock = () => { const here = location.pathname === '/listen' ? location.hash.slice(1).split('=')[0] || 'downloads' : location.pathname; for (const a of document.querySelectorAll('#dock [data-p]')) { const on = a.dataset.p === here; a.classList.toggle('ac', on); on ? a.setAttribute('aria-current', 'page') : a.removeAttribute('aria-current'); } };
 markDock(); addEventListener('hashchange', markDock);
 // Nach der Anmeldung mit Home Assistant ist der Code automatisch da
-const whoami = () => fetch('/api/ich', { headers: remember('code') ? { 'X-Kopplungscode': remember('code') } : {} }).then((r) => r.json()).then((j) => { if (j.angemeldet) { remember('code', j.code); $('ui').hidden = !j.admin; } me = j; return j; }).catch(() => ({}));
+const whoami = () => fetch('/api/ich', { headers: remember('code') ? { 'X-Kopplungscode': remember('code') } : {} }).then((r) => r.json()).then((j) => { if (j.angemeldet) { remember('code', j.code); $('ui').hidden = !j.oberflaeche; } me = j; return j; }).catch(() => ({}));
 const ready = whoami();
 ready.then(() => loadShared()); addEventListener('visibilitychange', () => { if (!document.hidden) loadShared(); });
 

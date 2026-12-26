@@ -50,11 +50,16 @@ gesperrt. Nach 10 falschen Codes wird der Absender 10 Minuten gebremst.
 Mit `ha_url` und ausgeschaltetem `only_admins` kann sich jeder Benutzer von Home Assistant anmelden.
 JDownloader selbst kennt nur eine Liste; die App merkt sich je Link, wer ihn hinzugefügt hat.
 
-- **Benutzer** sehen nur ihre eigenen Links, Downloads und Captchas und laden nur in ihren Ordner
-  (Standard: `<Downloadordner>/<Name>`). Sie dürfen Passwörter zur gemeinsamen Liste hinzufügen.
+- **Benutzer** sehen nur ihre eigenen Links, Downloads und Captchas und laden in ihren Ordner
+  (Standard: `<Downloadordner>/<Name>`) oder in Ordner, die für sie freigegeben sind. Sie dürfen Passwörter zur gemeinsamen Liste hinzufügen.
 - **Administratoren** schalten zwischen „Meine“ und „Alle“ um. „Meine“ enthält auch alles ohne
-  bekannten Besitzer, z. B. Links aus der JDownloader-Oberfläche. Nur sie sehen Verwaltung,
-  Link-Wächter und die JDownloader-Oberfläche.
+  bekannten Besitzer, z. B. Links aus der JDownloader-Oberfläche. Nur sie sehen Verwaltung
+  und Link-Wächter.
+- **Ordner freigeben:** unter **Verwaltung → Benutzer**. Mit RAIDPool ab 0.56.116 kommen die Freigaben, in die
+  der Benutzer dort schreiben darf, automatisch dazu. Voraussetzung: Die Freigabe (oder der ganze Pool) ist in Home
+  Assistant als Netzwerkspeicher eingebunden. Home Assistant selbst kennt keine Ordnerrechte je Benutzer.
+- **JDownloader-Oberfläche:** je Benutzer ein- und ausschaltbar, sonst nur für Administratoren sichtbar. Wer sie
+  sieht, kann dort alles: fremde Downloads, Accounts, Einstellungen und jeden Ordner.
 - Jeder Benutzer hat einen **eigenen Kopplungscode**. Der erste Administrator, der sich anmeldet,
   übernimmt den bisherigen Code aus dem Protokoll.
 - Geänderte Rechte in Home Assistant gelten nach der nächsten Anmeldung. Wer keinen Zugang mehr

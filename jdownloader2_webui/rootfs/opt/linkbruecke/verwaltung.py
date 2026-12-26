@@ -184,7 +184,7 @@ def act(data, server, me):
     if part == "benutzer":
         uid = str(data.get("id") or "")
         if action == "speichern":
-            server.users.change(uid, str(data.get("ordner") or ""), str(data.get("melden") or ""))
+            server.users.change(uid, str(data.get("ordner") or ""), str(data.get("melden") or ""), data.get("freigaben"), data.get("oberflaeche"))
             return "Benutzer gespeichert."
         if action == "code":
             server.users.new_code(uid)

@@ -248,10 +248,10 @@ def proxy(handler, path, body):
         c.close()
 
 
-def tunnel(handler, path):
+def tunnel(handler, path, allowed=lambda: True):
     """WebSocket der Oberflaeche: nach dem Verbindungsaufbau nur noch Bytes durchreichen."""
     handler.close_connection = True
-    client = handler.connection
+    client, seen, checked = handler.connection, time.monotonic(), time.monotonic()
     with socket.create_connection(UI, timeout=10) as up:
         lines = [f"GET {path} HTTP/1.1", "Host: 127.0.0.1", "Connection: Upgrade", "Upgrade: websocket"]
         lines += [f"{k}: {v}" for k, v in _forward_headers(handler).items() if k.lower() != "origin"]
@@ -259,9 +259,17 @@ def tunnel(handler, path):
         up.settimeout(60)
         client.settimeout(60)
         while True:
-            ready, _, _ = select.select([up, client], [], [], 3600)
+            ready, _, _ = select.select([up, client], [], [], 5)
+            now = time.monotonic()
+            if now - checked > 5:  # Recht entzogen: offenes Fenster trennen
+                checked = now
+                if not allowed():
+                    return
             if not ready:
-                return
+                if now - seen > 3600:
+                    return
+                continue
+            seen = now
             for s in ready:
                 data = s.recv(65536)
                 if not data:

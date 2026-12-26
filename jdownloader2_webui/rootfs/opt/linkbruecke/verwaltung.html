@@ -2,7 +2,7 @@
 <title>JDownloader – Verwaltung</title><link rel="stylesheet" href="/design.css"><script src="/design.js"></script><body>
 <div class="wrap" style="max-width:820px"><header><div><h1>Verwaltung</h1><span class="mu" id="sub">Verbinde …</span></div><a class="ic" id="out" href="/abmelden" aria-label="Abmelden" hidden><svg><use href="#i-out"/></svg></a></header><div class="col" id="list"></div></div>
 <dialog id="p-acc" data-t="Account" data-i="key"><label class="f" id="k-hostbox"><span>Anbieter</span><input type="text" id="k-host" list="k-hosts" autocomplete="off" spellcheck="false" placeholder="Name eingeben und auswählen"></label><datalist id="k-hosts"></datalist><label class="f"><span>Benutzername oder E-Mail</span><input type="text" id="k-user" autocomplete="off" spellcheck="false"></label><label class="f"><span>Passwort</span><input type="password" id="k-pass" autocomplete="new-password"></label><p class="mu">Das Passwort liegt danach nur in JDownloader und wird hier nie angezeigt.</p><button class="cta" id="k-ok">Speichern</button></dialog>
-<dialog id="p-user" data-t="Benutzer" data-i="user"><p id="u-name"></p><label class="f"><span>Eigener Ordner</span><input type="text" id="u-dir" autocomplete="off" spellcheck="false"></label><p class="mu" id="u-hint"></p><label class="f"><span>Meldung bei „fertig“ und „Captcha wartet“</span><select id="u-note"></select></label><p class="mu" id="u-bad"></p><div class="tabs"><button class="chip" id="u-test">Testmeldung</button><button class="chip" id="u-code">Neuer Kopplungscode</button><button class="chip bad" id="u-del">Entfernen</button></div><button class="cta" id="u-ok">Speichern</button></dialog>
+<dialog id="p-user" data-t="Benutzer" data-i="user"><p id="u-name"></p><label class="f"><span>Eigener Ordner</span><input type="text" id="u-dir" autocomplete="off" spellcheck="false"></label><button class="chip" id="u-browse">Durchsuchen</button><p class="mu" id="u-hint"></p><div id="u-sharebox"><b>Freigegebene Ordner</b><div id="u-shares"></div><button class="chip" id="u-share">Ordner freigeben</button></div><label class="f c"><input type="checkbox" id="u-ui"><span>JDownloader-Oberfläche sichtbar</span></label><p class="mu" id="u-uihint"></p><label class="f"><span>Meldung bei „fertig“ und „Captcha wartet“</span><select id="u-note"></select></label><p class="mu" id="u-bad"></p><div class="tabs"><button class="chip" id="u-test">Testmeldung</button><button class="chip" id="u-code">Neuer Kopplungscode</button><button class="chip bad" id="u-del">Entfernen</button></div><button class="cta" id="u-ok">Speichern</button></dialog>
 <dialog id="p-ask" data-t="Bitte bestätigen" data-i="off"><p id="a-text"></p><button class="cta" id="a-yes" style="background:#c0392f;color:#fff"></button></dialog>
 <script src="/captcha.js"></script><script src="/app.js"></script>
 <script>
@@ -27,9 +27,9 @@ function section(ico, name, sub, fill) {
 
 async function unpack(load) {
   const s = await read('entpacken'), auto = check('Nach dem Laden automatisch entpacken', s.auto), del = check('Archive nach dem Entpacken löschen', s.loeschen), links = check('Einträge danach aus der Downloadliste entfernen', s.links), deep = check('Archive in Archiven mit entpacken', s.tief), own = check('In einen eigenen Ordner entpacken', s.eigener), dir = field('Ordner', 'text', s.ordner, { placeholder: '/media/…', spellcheck: false });
-  dir.hidden = !s.eigener; own.input.onchange = () => dir.hidden = !own.input.checked;
+  const look = chip('Durchsuchen', () => browse(dir.input.value, (p) => dir.input.value = p)), show = () => dir.hidden = look.hidden = !own.input.checked; show(); own.input.onchange = show;
   return [...s.schlange.map((a) => line('box', a.laeuft ? 'ac' : '', a.name, a.laeuft ? 'wird entpackt' : 'wartet', small('x', 'Abbrechen', () => send({ teil: 'entpacken', aktion: 'abbrechen', auftrag: a.auftrag }, load)))),
-    auto, del, links, deep, own, dir, cta('Speichern', () => send({ teil: 'entpacken', aktion: 'speichern', auto: auto.input.checked, loeschen: del.input.checked, links: links.input.checked, tief: deep.input.checked, eigener: own.input.checked, ordner: dir.input.value }, load))];
+    auto, del, links, deep, own, dir, look, cta('Speichern', () => send({ teil: 'entpacken', aktion: 'speichern', auto: auto.input.checked, loeschen: del.input.checked, links: links.input.checked, tief: deep.input.checked, eigener: own.input.checked, ordner: dir.input.value }, load))];
 }
 async function pass(load) {
   const t = el('textarea'); t.placeholder = 'ein Passwort pro Zeile'; t.style.minHeight = '84px'; t.setAttribute('aria-label', 'Neue Passwörter');
@@ -60,13 +60,18 @@ async function accounts(load, info) {
 async function people(load, info) {
   const d = await read('benutzer'); info.textContent = d.benutzer.length + ' Benutzer';
   const show = (u) => {
-    $('u-name').replaceChildren(el('b', '', u.name)); $('u-dir').value = u.ordner; $('u-dir').placeholder = u.basis; $('u-hint').textContent = u.admin ? 'Leer = Downloadordner aus JDownloader. Administratoren dürfen jeden Ordner wählen.' : 'Leer = ' + u.basis + '. Nur dort und in Unterordnern kann dieser Benutzer laden.';
+    $('u-name').replaceChildren(el('b', '', u.name)); $('u-dir').value = u.ordner; $('u-dir').placeholder = u.basis; $('u-hint').textContent = u.admin ? 'Leer = Downloadordner aus JDownloader. Administratoren dürfen jeden Ordner wählen.' : 'Leer = ' + u.basis + '. Dorthin wird geladen, wenn nichts anderes gewählt ist.';
+    let shares = [...u.freigaben]; $('u-sharebox').hidden = u.admin; $('u-ui').checked = u.oberflaeche;
+    $('u-uihint').textContent = u.admin ? 'Aus = Knopf und Zugang zum echten JDownloader fehlen, diese Seite bleibt.' : 'Achtung: Dort sieht und ändert man alles, auch Downloads anderer, Accounts, Einstellungen und jeden Ordner.';
+    const paint = () => $('u-shares').replaceChildren(...shares.map((p) => line('dir', '', p.split('/').at(-1), p, small('trash', 'Freigabe entfernen', () => { shares = shares.filter((x) => x !== p); paint(); }))), ...u.raidpool.filter((p) => !shares.includes(p)).map((p) => line('dir', 'ac', p.split('/').at(-1), p + ' · aus RAIDPool')), ...(shares.length || u.raidpool.length ? [] : [el('p', 'mu', 'Nur der eigene Ordner.')]));
+    paint(); $('u-share').onclick = () => browse(shares.at(-1) || '', (p) => { if (!shares.includes(p)) shares.push(p); paint(); });
+    $('u-browse').onclick = () => browse($('u-dir').value || u.basis, (p) => $('u-dir').value = p);
     $('u-note').replaceChildren(...[['', 'keine'], ...d.ziele.map((z) => [z, z === 'persistent_notification.create' ? 'Glocke in Home Assistant (sehen alle)' : z.replace('notify.', '').replace(/_/g, ' ')])].map(([v, n]) => Object.assign(el('option', '', n), { value: v }))); $('u-note').value = u.melden; $('u-bad').textContent = d.problem;
     const go = (aktion, more) => send({ teil: 'benutzer', aktion, id: u.id, ...more }, load);
     $('u-test').onclick = () => go('test', { melden: $('u-note').value });
     $('u-code').onclick = () => ask('Neuen Code für ' + u.name + ' erstellen? Erweiterung und Lesezeichen mit dem alten Code gehen dann nicht mehr.', 'Neuer Code', async () => { if (await go('code') && u.id === d.ich) location.reload(); });
     $('u-del').hidden = u.haupt; $('u-del').onclick = () => ask(u.name + ' entfernen? Seine Pakete bleiben und gehören dann den Administratoren.', 'Entfernen', async () => { if (await go('loeschen')) $('p-user').close(); });
-    $('u-ok').onclick = async () => { if (await go('speichern', { ordner: $('u-dir').value, melden: $('u-note').value })) $('p-user').close(); };
+    $('u-ok').onclick = async () => { if (await go('speichern', { ordner: $('u-dir').value, melden: $('u-note').value, freigaben: shares, oberflaeche: $('u-ui').checked })) { $('p-user').close(); if (u.id === d.ich) whoami(); } };
     $('p-user').showModal();
   };
   return [el('p', 'mu', 'Jeder Benutzer aus Home Assistant erscheint hier, sobald er sich zum ersten Mal angemeldet hat.'), ...d.benutzer.map((u) => line('user', u.admin ? 'ac' : '', u.name, [u.admin ? 'Administrator' : 'Benutzer', u.gesperrt && 'gesperrt', u.basis].filter(Boolean).join(' · '), small('pen', u.name + ' bearbeiten', () => show(u))))];

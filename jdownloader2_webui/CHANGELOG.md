@@ -1,5 +1,11 @@
 # Änderungen
 
+## 26.09.1-28
+
+- Ordner lassen sich durchsuchen, statt den Pfad zu tippen: beim Zielordner, beim Entpacken und bei den Benutzern. Administratoren sehen alle Ordner, andere nur die für sie freigegebenen.
+- Ordner je Benutzer freigeben (Verwaltung → Benutzer). Ist RAIDPool ab 0.56.116 installiert, kommen dessen Freigaben mit Schreibrecht automatisch dazu.
+- Je Benutzer einstellbar, ob die JDownloader-Oberfläche sichtbar ist. Voreinstellung: nur für Administratoren.
+
 ## 26.09.1-27
 
 - Auf Wunsch bekommen neue Links automatisch den Unterordner „Filmtitel (Jahr)“ oder „Serientitel (Staffel 1)“ (Verwaltung → Ordner). Selbst gewählte Ordner bleiben.

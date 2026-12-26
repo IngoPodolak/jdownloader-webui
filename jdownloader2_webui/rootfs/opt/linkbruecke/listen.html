@@ -6,7 +6,7 @@
 <div class="tabs" id="tabs"></div><div class="grid" id="list"></div></div></div>
 <div id="bar" hidden><b id="cnt"></b></div>
 <dialog id="p-add" data-t="Links einfügen" data-i="plus"><textarea id="links" aria-label="Links" placeholder="https://… (eine Adresse pro Zeile)"></textarea><div class="row2"><label class="f"><span>Paketname (optional)</span><input type="text" id="l-name" maxlength="200"></label><label class="f"><span>Passwort (optional)</span><input type="text" id="l-pass" autocomplete="off"></label></div><button class="cta" id="send">Senden</button></dialog>
-<dialog id="p-pack" data-t="Paket" data-i="list"><label class="f"><span>Name</span><input type="text" id="e-name" maxlength="200"></label><div class="f"><span>Zielordner</span><div class="tabs" id="d-fav" aria-label="Favoriten"></div><div class="dir"><input type="text" id="e-dir" aria-label="Zielordner" autocomplete="off" spellcheck="false"><button type="button" class="ic s" id="d-star"></button></div>
+<dialog id="p-pack" data-t="Paket" data-i="list"><label class="f"><span>Name</span><input type="text" id="e-name" maxlength="200"></label><div class="f"><span>Zielordner</span><div class="tabs" id="d-fav" aria-label="Favoriten"></div><div class="dir"><input type="text" id="e-dir" aria-label="Zielordner" autocomplete="off" spellcheck="false"><button type="button" class="ic s" id="d-star"></button></div><button type="button" class="chip" id="d-browse">Durchsuchen</button>
 <details id="d-old"><summary>Zuletzt benutzt</summary><div id="d-rec"></div></details></div>
 <div class="f"><span>Unterordner (optional)</span><input type="text" id="e-sub" aria-label="Unterordner" autocomplete="off" spellcheck="false" placeholder="neu oder vorhanden"><div class="tabs" id="d-sub" style="margin-top:8px"></div><p class="mu" id="d-goal"></p></div><label class="f"><span>Priorität</span><select id="e-prio"><option value="HIGHEST">Höchste</option><option value="HIGHER">Sehr hoch</option><option value="HIGH">Hoch</option><option value="DEFAULT">Normal</option><option value="LOW">Niedrig</option><option value="LOWER">Sehr niedrig</option><option value="LOWEST">Niedrigste</option></select></label><button class="cta" id="e-save">Speichern</button></dialog>
 <dialog id="p-name" data-t="Name" data-i="pen"><input type="text" id="n-text" maxlength="200" aria-label="Name"><button class="cta" id="n-ok">Speichern</button></dialog>
@@ -71,6 +71,7 @@ async function loadSubs() {
 async function loadDirs() { try { folders = await api('/api/ordner'); } catch (e) { fail(e); } drawDirs(); }
 $('e-dir').oninput = () => { drawDirs(); clearTimeout(subTimer); subTimer = setTimeout(loadSubs, 500); };
 $('e-sub').oninput = drawDirs;
+$('d-browse').onclick = () => browse(tidy($('e-dir').value), setDir);
 $('d-star').onclick = async () => { const p = tidy($('e-dir').value); try { toast((await api('/api/ordner', { pfad: p, an: !folders.favoriten.includes(p) })).meldung); } catch (e) { fail(e); } loadDirs(); };
 function edit(ids, onlyDir) {
   const one = ids.length === 1 && data.find((p) => p.id === ids[0]), first = data.find((p) => p.id === ids[0]);
