@@ -34,7 +34,7 @@ class Overview:
         rows, left = [], 0
         for p in packages:
             total, loaded = max(p.get("bytesTotal") or 0, 0), max(p.get("bytesLoaded") or 0, 0)
-            done, on = bool(p.get("finished")), p.get("enabled") is not False
+            done, on = bool(p.get("finished")), p.get("enabled") is True
             if on and not done:
                 left += max(total - loaded, 0)
             rows.append({"id": str(p.get("uuid")), "name": p.get("name") or "Ohne Namen", "geladen": loaded, "gesamt": total,

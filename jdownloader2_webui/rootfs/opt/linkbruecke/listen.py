@@ -53,7 +53,7 @@ def packages(art, owners, me, everything):
     who = owners.names(area) if view is None and me.admin else {}
     rows = [{"id": str(p.get("uuid")), "name": p.get("name") or "Ohne Namen", "ordner": p.get("saveTo") or "",
              "gesamt": max(p.get("bytesTotal") or 0, 0), "geladen": max(p.get("bytesLoaded") or 0, 0),
-             "dateien": p.get("childCount") or 0, "an": p.get("enabled") is not False, "fertig": bool(p.get("finished")),
+             "dateien": p.get("childCount") or 0, "an": p.get("enabled") is True, "fertig": bool(p.get("finished")),
              "laeuft": bool(p.get("running")), "tempo": max(p.get("speed") or 0, 0), "status": p.get("status") or "",
              "prio": p.get("priority") or "DEFAULT", "hoster": (p.get("hosts") or [])[:3],
              "offline": p.get("offlineCount") or 0, "online": p.get("onlineCount") or 0, "von": who.get(p.get("uuid"), "")}
@@ -79,7 +79,7 @@ def files(art, package, owners, me, everything):
         found = [f for f in found if f.get("uuid") in links]
     return {"ok": True, "dateien": [
         {"id": str(f.get("uuid")), "name": f.get("name") or "", "gesamt": max(f.get("bytesTotal") or 0, 0),
-         "geladen": max(f.get("bytesLoaded") or 0, 0), "an": f.get("enabled") is not False,
+         "geladen": max(f.get("bytesLoaded") or 0, 0), "an": f.get("enabled") is True,
          "fertig": bool(f.get("finished")), "laeuft": bool(f.get("running")), "tempo": max(f.get("speed") or 0, 0),
          "status": f.get("status") or "", "hoster": f.get("host") or "", "online": f.get("availability") or "",
          "entpackt": f.get("extractionStatus") or "", "wahl": bool(f.get("variants")),

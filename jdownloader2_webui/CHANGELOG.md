@@ -1,5 +1,9 @@
 # Änderungen
 
+## 26.09.1-18
+
+- Übersprungene Pakete und Dateien werden wieder als übersprungen angezeigt.
+
 ## 26.09.1-17
 
 - „Nur übernehmen“ startet den Download wirklich nicht mehr von selbst. Play startet JDownloader, falls er angehalten ist.
