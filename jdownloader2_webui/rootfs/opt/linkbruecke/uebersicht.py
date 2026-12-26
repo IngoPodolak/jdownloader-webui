@@ -9,8 +9,43 @@ STEP = float(os.environ.get("LB_SAMPLE", "5"))
 SHOWN = 30
 
 
+class Space:
+    """Freier Platz, im Hintergrund ermittelt: Ein haengender Netzwerkordner darf die Seite nicht aufhalten."""
+
+    def __init__(self):
+        self.known, self.busy, self.lock = {}, set(), threading.Lock()
+
+    def get(self, folder, wait=1.0):
+        with self.lock:
+            value, when = self.known.get(folder, (None, 0))
+            start = time.monotonic() - when > 30 and folder not in self.busy or not when and folder not in self.busy
+            if start:
+                self.busy.add(folder)
+        if start:
+            t = threading.Thread(target=self.look, args=(folder,), daemon=True)
+            t.start()
+            if not when:
+                t.join(wait)
+                value = self.known.get(folder, (None, 0))[0]
+        return value
+
+    def look(self, folder):
+        value = None
+        try:
+            path = folder
+            while path != "/" and not os.path.isdir(path):  # der eigene Ordner entsteht erst beim ersten Laden
+                path = os.path.dirname(path)
+            value = shutil.disk_usage(path).free if path != "/" else None
+        except OSError:
+            pass
+        with self.lock:
+            self.known[folder] = (value, time.monotonic())
+            self.busy.discard(folder)
+
+
 class Overview:
     def __init__(self):
+        self.space = Space()
         self.history = collections.deque([0] * 120, maxlen=120)
         threading.Thread(target=self.sample, name="verlauf", daemon=True).start()
 
@@ -43,10 +78,7 @@ class Overview:
         rows.sort(key=lambda r: (not r["laeuft"], r["fertig"], not r["an"]))  # behaelt sonst die Reihenfolge
         folder = me.base() or waechter.default_folder()
         own_speed = speed if view is None else sum(r["tempo"] for r in rows)
-        try:
-            free = shutil.disk_usage(folder if os.path.isdir(folder) else waechter.default_folder()).free
-        except OSError:
-            free = None
+        free = self.space.get(folder)
         return {"ok": True, "admin": me.admin, "name": me.name, "zustand": state, "tempo": speed, "verlauf": list(self.history), "frei": free, "ordner": folder,
                 "rest": round(left / own_speed) if own_speed and left else None,
                 "aktiv": sum(r["laeuft"] for r in rows),

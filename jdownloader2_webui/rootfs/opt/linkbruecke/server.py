@@ -126,6 +126,12 @@ class Handler(BaseHTTPRequestHandler):
             data = json.dumps(data, ensure_ascii=False)
         if isinstance(data, str):
             data = data.encode()
+        try:
+            self._send(status, data, ctype, extra)
+        except ConnectionError:  # Browser hat nicht mehr gewartet
+            self.close_connection = True
+
+    def _send(self, status, data, ctype, extra):
         self.send_response(status)
         self.send_header("Content-Type", ctype)
         self.send_header("Content-Length", str(len(data)))

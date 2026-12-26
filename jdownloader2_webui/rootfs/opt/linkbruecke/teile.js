@@ -31,3 +31,6 @@ function groupParts(files) {
     return [{ key: g.key, name: g.name, dateien: g.teile.map((t) => t.f), fehlt }];
   });
 }
+
+// Punkte als Worttrenner durch Leerzeichen ersetzen; Zahlen wie 5.1 bleiben
+const spaced = (name) => /\s/.test(name.trim()) || (name.match(/\./g) || []).length < 2 ? name : name.replace(/\./g, (dot, i) => /(^|\D)\d$/.test(name.slice(0, i)) && /^\d(?![\dA-Za-z])/.test(name.slice(i + 1)) ? dot : ' ').replace(/\s+/g, ' ').trim();

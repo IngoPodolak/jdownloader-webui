@@ -44,6 +44,8 @@ let folders = { favoriten: [], zuletzt: [] }, packName = '', subs = [], subSeq =
 const tidy = (p) => p.trim().replace(/\/{2,}/g, '/').replace(/(.)\/+$/, '$1');
 const cleanSub = (s) => s.split('/').map((x) => x.replace(/[\\:*?"<>|\x00-\x1f]+/g, '_').trim()).filter((x) => x && x !== '.' && x !== '..').join('/');
 const goal = () => { const s = cleanSub($('e-sub').value); return tidy($('e-dir').value) + (s ? '/' + s : ''); };
+// Unterordner aus dem Paketnamen: „Mein.Paket.2026.DD5.1“ wird zu „Mein Paket 2026 DD5.1“. Namen mit Leerzeichen bleiben, wie sie sind.
+const folderName = (name) => cleanSub(spaced(name).replace(/\//g, '_'));
 function short(p, all) { const a = p.split('/').filter(Boolean), last = a.at(-1) || p; return all.some((o) => o !== p && o.split('/').at(-1) === last) ? a.slice(-2).join('/') : last; }
 function setDir(p) { $('e-dir').value = p; $('e-sub').value = ''; drawDirs(); loadSubs(); }
 function drawDirs() {
@@ -55,7 +57,7 @@ function drawDirs() {
   $('d-rec').replaceChildren(...folders.zuletzt.map((p) => { const b = el('button', 'old', p); b.type = 'button'; b.setAttribute('aria-pressed', p === base); b.onclick = () => { setDir(p); $('d-old').open = false; }; return b; }));
   const typed = $('e-sub').value.trim().toLowerCase(), hits = subs.filter((s) => !typed || s.toLowerCase().includes(typed)).slice(0, 40);
   const list = hits.map((s) => { const b = chip(s, () => { $('e-sub').value = s; drawDirs(); }); b.setAttribute('aria-pressed', $('e-sub').value === s); return b; });
-  if (packName) { const b = chip('Paketname', () => { $('e-sub').value = cleanSub(packName.replace(/\//g, '_')); drawDirs(); }); b.title = packName; b.setAttribute('aria-pressed', $('e-sub').value === cleanSub(packName.replace(/\//g, '_'))); list.unshift(b); }
+  if (packName) { const b = chip('Paketname', () => { $('e-sub').value = folderName(packName); drawDirs(); }); b.title = packName; b.setAttribute('aria-pressed', $('e-sub').value === folderName(packName)); list.unshift(b); }
   $('d-sub').hidden = !list.length; $('d-sub').replaceChildren(...list);
   $('d-goal').textContent = 'Lädt nach: ' + goal();
 }

@@ -1,5 +1,10 @@
 # Änderungen
 
+## 26.09.1-25
+
+- Unterordner aus dem Paketnamen: Punkte zwischen den Wörtern werden zu Leerzeichen.
+- Die Seite bleibt bedienbar, auch wenn der Downloadordner gerade nicht antwortet.
+
 ## 26.09.1-24
 
 - Erweiterung 1.6.0: Click'n'Load erkennt mehr Prüfungen, mit denen Seiten nach JDownloader suchen, auch wenn ein Werbeblocker sie sperrt, und geht nach einem Update der Erweiterung ohne Neuladen offener Seiten.

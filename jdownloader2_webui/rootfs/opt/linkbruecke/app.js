@@ -25,7 +25,7 @@ for (const d of document.querySelectorAll('dialog')) {
 }
 for (const b of document.querySelectorAll('[data-pop]')) b.onclick = () => $(b.dataset.pop).showModal();
 // Zentrale Design-Wahl aus Home Assistant holen
-const loadShared = async (tell) => { if (theme() !== 'dashboard') return; try { const { design } = await api('/api/design'); remember('dashboard', JSON.stringify(design || null)); applyTheme(); if (tell && !design) toast('In Home Assistant ist noch kein Design für alle Dashboards gewählt.'); } catch (e) { if (tell) toast(e.message, true); } };
+const loadShared = async (tell) => { if (theme() !== 'dashboard' || !remember('code')) return; try { const { design } = await api('/api/design'); remember('dashboard', JSON.stringify(design || null)); applyTheme(); if (tell && !design) toast('In Home Assistant ist noch kein Design für alle Dashboards gewählt.'); } catch (e) { if (tell) toast(e.message, true); } };
 const showThemes = () => $('themes').replaceChildren(...THEMES.map(([id, name, sub]) => {
   const on = theme() === id, b = el('button', 'pill', el('span', 'ic' + (on ? ' ac' : ''), icon(on ? 'check' : 'look')), el('span', 't', el('b', '', name), el('small', '', sub)));
   b.setAttribute('aria-pressed', on); b.onclick = () => { remember('theme', id); applyTheme(); showThemes(); if (id === 'dashboard') loadShared(true); }; return b;
