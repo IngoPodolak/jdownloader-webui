@@ -42,7 +42,7 @@ davor setzen, z. B. Cloudflare Tunnel: Hostname `links.example.com`, Ziel
 
 **Verwaltung → Zuhause direkt** führt durch die Einrichtung, damit dieselben Adressen im Heimnetz direkt bei
 Home Assistant landen. Die App ändert dabei weder den Router noch andere Apps; sie zeigt, was einzutragen ist, legt
-auf Wunsch `/share/nginx_proxy/jdownloader.conf` für die App „NGINX Home Assistant SSL proxy“ an und prüft das Ergebnis.
+auf Wunsch (auch für weitere Dienste mit eigener Adresse) `/share/nginx_proxy/jdownloader.conf` für die App „NGINX Home Assistant SSL proxy“ an und prüft das Ergebnis.
 
 | Fernzugang | Umleitung |
 |---|---|

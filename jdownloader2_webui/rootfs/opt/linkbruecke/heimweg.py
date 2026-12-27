@@ -6,6 +6,7 @@ Zugangsdaten (z. B. das Token des DNS-Anbieters) werden hier nie abgefragt.
 """
 import http.client, ipaddress, json, os, re, secrets, socket, ssl
 import hashlib, hmac
+from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 from urllib.parse import urlsplit
 
@@ -56,6 +57,39 @@ def _address(value):
     raise WatchError("Bitte die feste IP-Adresse im Heimnetz eintragen, z. B. 192.168.1.10.")
 
 
+def _target(value, name):
+    """Ziel einer weiteren Adresse: nur http(s) mit Heimnetz-Adresse oder App-Name in Home Assistant, ohne Pfad."""
+    try:
+        value = str(value or "").strip().lower().rstrip("/")
+        u = urlsplit(value if "://" in value else "http://" + value)
+        host, port = u.hostname or "", u.port
+    except ValueError:
+        host, u, port = "", None, None
+    if u and u.scheme in ("http", "https") and not (u.path or u.query or u.fragment or u.username or u.password):
+        if re.fullmatch(r"[a-z0-9-]{1,63}\.local\.hass\.io", host):
+            return f"{u.scheme}://{host}:{port or (443 if u.scheme == 'https' else 80)}"
+        try:
+            return f"{u.scheme}://{_address(host)}:{port or (443 if u.scheme == 'https' else 80)}"
+        except WatchError:
+            pass
+    raise WatchError(f"{name}: Als Ziel bitte eine Adresse im Heimnetz eintragen, z. B. http://192.168.1.10:32400.")
+
+
+def _others(value, taken):
+    if not isinstance(value, list) or len(value) > 40:
+        raise WatchError("Höchstens 40 weitere Adressen.")
+    out = []
+    for e in value:
+        if not isinstance(e, dict) or not (str(e.get("name") or "").strip() or str(e.get("ziel") or "").strip()):
+            continue
+        name = _name(e.get("name"), "Weitere Adresse")
+        if name in taken:
+            raise WatchError(f"{name} ist doppelt eingetragen.")
+        taken.add(name)
+        out.append({"name": name, "ziel": _target(e.get("ziel"), name)})
+    return out
+
+
 def _own_ip(host):
     """Vorschlag: Adresse, ueber die gerade zugegriffen wird, sonst die interne Adresse von Home Assistant."""
     found = [host]
@@ -102,19 +136,28 @@ def read(handler, me):
     here = (urlsplit("//" + host).hostname or "") if handler.external() else ""
     usable = lambda n: n if NAME.fullmatch(n) else ""
     return {"ok": True, "weg": d.get("weg", ""), "ha": d.get("ha") or usable(ha), "jd": d["jd"] if "jd" in d else usable(here),
-            "ip": d.get("ip") or _own_ip(host), "router": d.get("router", ""), "datei": _conf_state(), "pfad": str(CONF), "jetzt": route(handler)}
+            "weitere": d.get("weitere") or [], "ip": d.get("ip") or _own_ip(host), "router": d.get("router", ""), "datei": _conf_state(), "pfad": str(CONF), "jetzt": route(handler)}
 
 
-def conf(name):
+def _own_target():
     target = os.environ.get("LB_PROXY_TARGET", "")
     if not target:
         own = socket.gethostname().lower()
         if not re.fullmatch(r"[a-z0-9-]{1,63}", own):
             raise WatchError("Der Name dieser App im Netz von Home Assistant ist unbekannt.")
         target = own + ".local.hass.io:9667"
+    return "http://" + target
+
+
+def conf(entries):
     # Ziel als Variable: ist diese App gerade aus, startet der Verteiler trotzdem und Home Assistant bleibt erreichbar
     return f"""{MARK}
 # Wird im Assistenten "Zuhause direkt" erneuert oder entfernt.
+""" + "".join(_server(e["name"], e["ziel"]) for e in entries)
+
+
+def _server(name, target):
+    return f"""
 server {{
     server_name {name};
     listen 443 ssl;
@@ -127,8 +170,8 @@ server {{
 
     location / {{
         resolver 172.30.32.3 valid=30s ipv6=off;
-        set $jdownloader http://{target};
-        proxy_pass $jdownloader;
+        set $ziel {target};
+        proxy_pass $ziel;
         proxy_http_version 1.1;
         proxy_read_timeout 3600s;
         proxy_set_header Host $host;
@@ -155,7 +198,8 @@ def _save(data):
         ha, jd = _name(data["ha"], "Home Assistant"), _name(data.get("jd"), "JDownloader", empty=True)
         if ha == jd:
             raise WatchError("Beide brauchen eine eigene Adresse, z. B. ha.example.com und jd.example.com.")
-        d.update(ha=ha, jd=jd, ip=_address(data.get("ip")))
+        more = _others(data["weitere"], {ha, jd}) if "weitere" in data else d.get("weitere") or []
+        d.update(ha=ha, jd=jd, ip=_address(data.get("ip")), weitere=more)
     write(FILE, json.dumps(d, ensure_ascii=False, indent=1))
 
 
@@ -187,6 +231,14 @@ def _check_ha(status, body):
     if status == 400:
         return False, "Zertifikat gültig, aber Home Assistant lehnt den Verteiler ab. Er fehlt noch bei den vertrauenswürdigen Proxys unter Einstellungen → System → Netzwerk → HTTP-Server."
     return False, f"Zertifikat gültig, aber Home Assistant antwortet nicht richtig (Fehler {status})."
+
+
+def _check_other(status, body):
+    if status < 400 or status == 401:
+        return True, "Direkt erreichbar, Zertifikat gültig."
+    if status in (502, 503, 504):
+        return False, "Zertifikat gültig, aber das Ziel antwortet nicht. Läuft die App, stimmt der Port?"
+    return False, f"Zertifikat gültig, aber das Ziel lehnt ab (Fehler {status}). Manche Apps müssen die Adresse erst in ihren Einstellungen kennen."
 
 
 def _lookup(name):
@@ -236,7 +288,11 @@ def check(handler):
             return False, "Zertifikat gültig, aber dahinter antwortet nicht diese App."
         ok, text = _probe(ip, d["jd"], "/api/ping?n=" + nonce, ours)
         out.append({"was": "verteiler", "name": d["jd"], "ok": ok, "text": text})
-    for name in filter(None, (d["ha"], d.get("jd"))):
+    more = [e["name"] for e in d.get("weitere") or []]
+    with ThreadPoolExecutor(8) as pool:
+        for name, (ok, text) in zip(more, pool.map(lambda n: _probe(ip, n, "/", _check_other), more)):
+            out.append({"was": "verteiler", "name": name, "ok": ok, "text": text})
+    for name in filter(None, (d["ha"], d.get("jd"), *more)):
         got = _lookup(name)
         out.append({"was": "router", "name": name, "ok": got == [ip], "text": f"Zeigt im Heimnetz auf {ip}." if got == [ip] else
                     "Zeigt noch ins Internet. Nach einer Änderung kann es ein paar Minuten dauern." if got else "Wird im Heimnetz nicht gefunden."})
@@ -261,10 +317,11 @@ def act(data, handler, me):
         if action == "datei_weg":
             CONF.unlink(missing_ok=True)
             return "Datei entfernt. Bitte den Verteiler neu starten."
-        name = _load().get("jd")
-        if not name:
-            raise WatchError("Bitte zuerst eine Adresse für JDownloader eintragen.")
-        text = conf(name)
+        d = _load()
+        entries = ([{"name": d["jd"], "ziel": _own_target()}] if d.get("jd") else []) + (d.get("weitere") or [])
+        if not entries:
+            raise WatchError("Bitte zuerst eine Adresse für JDownloader oder eine weitere Adresse eintragen.")
+        text = conf(entries)
         CONF.parent.mkdir(parents=True, exist_ok=True)
         tmp = CONF.with_suffix(".neu")
         tmp.write_text(text)

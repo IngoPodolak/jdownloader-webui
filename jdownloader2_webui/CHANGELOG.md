@@ -1,5 +1,9 @@
 # Änderungen
 
+## 26.09.1-38
+
+- Assistent „Zuhause direkt“: Neben Home Assistant und JDownloader lassen sich weitere Adressen eintragen, z. B. für Plex oder eine Fotoverwaltung. Zertifikat, Verteiler, Prüfung und Router-Anleitung berücksichtigen sie.
+
 ## 26.09.1-37
 
 - Assistent „Zuhause direkt“ erkennt vor dem Router-Schritt, wenn Cloudflare für die Domain ECH-Schlüssel verteilt. Damit öffnen Chrome und Edge die umgeleiteten Adressen nicht. Er nennt die möglichen Auswege.
