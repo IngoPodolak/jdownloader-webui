@@ -1,7 +1,7 @@
 """Verwaltung: Entpacken, Archivpasswoerter, Accounts, Benutzer, Einstellungen und JDownloader selbst.
 
-Alles hier ist Administratoren vorbehalten. Einzige Ausnahme: ein Archivpasswort zur gemeinsamen Liste
-hinzufuegen darf jeder Benutzer; ansehen und loeschen koennen es nur Administratoren.
+Alles hier ist Administratoren vorbehalten. Einzige Ausnahme ist die gemeinsame Liste der Archivpasswoerter:
+ansehen und ergaenzen darf sie jeder Benutzer, loeschen nur ein Administrator.
 """
 import re, time
 
@@ -125,13 +125,13 @@ def _account_action(action, data):
 
 
 def read(part, server, me):
+    if part == "passwoerter":
+        return {"ok": True, "passwoerter": _password_list()}
     me.need_admin()
     if part == "entpacken":
         return {"ok": True, **_extraction()}
     if part == "ablage":
         return {"ok": True, "an": server.filing.on}
-    if part == "passwoerter":
-        return {"ok": True, "passwoerter": _password_list()}
     if part == "accounts":
         return {"ok": True, "accounts": _accounts()}
     if part == "anbieter":

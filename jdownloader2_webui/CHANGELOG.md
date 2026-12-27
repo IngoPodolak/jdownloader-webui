@@ -1,5 +1,9 @@
 # Änderungen
 
+## 26.09.1-32
+
+- Die gemeinsame Passwortliste für Archive können jetzt alle Benutzer ansehen, auch als Vorschlag bei Passwortfragen. Löschen dürfen weiterhin nur Administratoren.
+
 ## 26.09.1-31
 
 - Startseite: Traffic der Accounts mit Rest, Verbrauch und Knopf zum Neuabfragen. JDownloader kennt keinen Zeitpunkt fürs Auffüllen; die App merkt sich deshalb, wann wieder mehr da ist, und nennt ab dem zweiten Mal den voraussichtlich nächsten Zeitpunkt. Leere Accounts werden alle 30 Minuten neu geprüft.

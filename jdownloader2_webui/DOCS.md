@@ -51,7 +51,7 @@ Mit `ha_url` und ausgeschaltetem `only_admins` kann sich jeder Benutzer von Home
 JDownloader selbst kennt nur eine Liste; die App merkt sich je Link, wer ihn hinzugefügt hat.
 
 - **Benutzer** sehen nur ihre eigenen Links, Downloads und Captchas und laden in ihren Ordner
-  (Standard: `<Downloadordner>/<Name>`) oder in Ordner, die für sie freigegeben sind. Sie dürfen Passwörter zur gemeinsamen Liste hinzufügen.
+  (Standard: `<Downloadordner>/<Name>`) oder in Ordner, die für sie freigegeben sind. Die gemeinsame Passwortliste dürfen sie ansehen und ergänzen, aber nichts daraus löschen.
 - **Administratoren** schalten zwischen „Meine“ und „Alle“ um. „Meine“ enthält auch alles ohne
   bekannten Besitzer, z. B. Links aus der JDownloader-Oberfläche. Nur sie sehen Verwaltung
   und Link-Wächter.

@@ -35,10 +35,9 @@ async function pass(load) {
   const t = el('textarea'); t.placeholder = 'ein Passwort pro Zeile'; t.style.minHeight = '84px'; t.setAttribute('aria-label', 'Neue Passwörter');
   const add = cta('Hinzufügen', () => send({ teil: 'passwoerter', aktion: 'neu', passwort: t.value }, load));
   const top = [el('p', 'mu', 'Diese Passwörter probiert JDownloader beim Entpacken automatisch durch. Die Liste gilt für alle Benutzer.'), t, add];
-  if (!me.admin) return top;
   const { passwoerter } = await read('passwoerter');
   return [...top, el('p', 'mu', passwoerter.length ? passwoerter.length + (passwoerter.length === 1 ? ' Passwort' : ' Passwörter') : 'Noch keine Passwörter gespeichert.'),
-    ...passwoerter.map((p) => line('key', '', p, '', small('trash', 'Passwort entfernen', () => ask('Dieses Passwort aus der gemeinsamen Liste entfernen?', 'Entfernen', () => send({ teil: 'passwoerter', aktion: 'loeschen', passwort: p }, load)))))];
+    ...passwoerter.map((p) => line('key', '', p, '', ...(me.admin ? [small('trash', 'Passwort entfernen', () => ask('Dieses Passwort aus der gemeinsamen Liste entfernen?', 'Entfernen', () => send({ teil: 'passwoerter', aktion: 'loeschen', passwort: p }, load)))] : [])))];
 }
 async function filing(load) {
   const s = await read('ablage'), on = check('Neue Links automatisch in einen passenden Unterordner legen', s.an);
@@ -91,6 +90,6 @@ ready.then((j) => {
   $('out').hidden = !j.angemeldet;
   if (!remember('code')) { $('sub').textContent = 'Bitte auf der Startseite den Kopplungscode eintragen'; return; }
   $('sub').textContent = [j.name, j.admin ? 'Administrator' : 'lädt nach ' + j.ordner].filter(Boolean).join(' · ');
-  $('list').replaceChildren(...(j.admin ? [section('box', 'Entpacken', 'automatisch, Löschen, Ordner', unpack), section('dir', 'Ordner', 'automatisch benennen', filing), section('key', 'Passwörter', 'gemeinsame Liste für Archive', pass), section('star', 'Accounts', 'Zugänge bei Anbietern', accounts), section('user', 'Benutzer', 'Ordner, Meldungen, Code', people), section('bolt', 'Tempo', 'Begrenzung und Zeitplan', tempo), section('again', 'JDownloader', 'Update und Neustart', program)] : [section('key', 'Passwort hinzufügen', 'gemeinsame Liste für Archive', pass)]));
+  $('list').replaceChildren(...(j.admin ? [section('box', 'Entpacken', 'automatisch, Löschen, Ordner', unpack), section('dir', 'Ordner', 'automatisch benennen', filing), section('key', 'Passwörter', 'gemeinsame Liste für Archive', pass), section('star', 'Accounts', 'Zugänge bei Anbietern', accounts), section('user', 'Benutzer', 'Ordner, Meldungen, Code', people), section('bolt', 'Tempo', 'Begrenzung und Zeitplan', tempo), section('again', 'JDownloader', 'Update und Neustart', program)] : [section('key', 'Passwörter', 'gemeinsame Liste für Archive', pass)]));
 });
 </script></body></html>

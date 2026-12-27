@@ -144,7 +144,7 @@ def public(job, me):
         left, done = _untried(job)
         if done:
             out["hinweis"] = "Ein Passwort hat schon nicht gepasst." if len(done) == 1 else f"{len(done)} Passwörter haben schon nicht gepasst."
-        out["vorschlaege"] = left[:30] if me.admin else []  # die Liste sehen nur Administratoren
+        out["vorschlaege"] = left[:30]
     elif job["typ"] == "ExtractPasswordDialogInterface":
         out["hinweis"] = "Aus der Passwortliste hat keins gepasst. Passt deine Eingabe, nimmt JDownloader sie dort auf."
     return out

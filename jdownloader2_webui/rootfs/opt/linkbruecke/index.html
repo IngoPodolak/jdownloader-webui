@@ -142,21 +142,20 @@ async function renew() {
 }
 setInterval(loadTraffic, 60000); document.addEventListener('visibilitychange', loadTraffic);
 
-// Gemeinsame Passwortliste: hinzufügen darf jeder, ansehen und entfernen nur ein Administrator
+// Gemeinsame Passwortliste: ansehen und hinzufügen darf jeder, entfernen nur ein Administrator
 const PW = '/api/verwaltung';
 async function pwLoad() {
-  if (!me.admin) return $('pw-list').replaceChildren();
   try {
     const { passwoerter } = await api(PW + '?teil=passwoerter');
     $('pw-list').replaceChildren(el('p', 'mu', passwoerter.length ? passwoerter.length + (passwoerter.length === 1 ? ' Passwort' : ' Passwörter') : 'Noch keine Passwörter gespeichert.'), ...passwoerter.map((p) => {
       const b = el('button', 'ic', icon('trash')); let sure = false; b.title = 'Passwort entfernen'; b.setAttribute('aria-label', b.title);
       b.onclick = async () => { if (!sure) { sure = true; b.className = 'ic er'; b.title = 'Zum Entfernen noch einmal tippen'; toast(b.title); setTimeout(() => { sure = false; b.className = 'ic'; b.title = 'Passwort entfernen'; }, 4000); return; } try { toast((await api(PW, { teil: 'passwoerter', aktion: 'loeschen', passwort: p })).meldung); } catch (e) { toast(e.message, true); } pwLoad(); };
-      return el('div', 'line', el('span', 'ic', icon('key')), el('span', 't', el('b', '', p)), b);
+      return el('div', 'line', el('span', 'ic', icon('key')), el('span', 't', el('b', '', p)), ...(me.admin ? [b] : []));
     }));
   } catch (e) { $('pw-list').replaceChildren(el('p', 'mu', e.message)); }
 }
 $('pw').onclick = () => { $('pw-new').value = ''; $('p-pw').showModal(); pwLoad(); };
-$('pw-ok').onclick = async () => { try { toast((await api(PW, { teil: 'passwoerter', aktion: 'neu', passwort: $('pw-new').value })).meldung); $('pw-new').value = ''; if (me.admin) pwLoad(); else $('p-pw').close(); } catch (e) { toast(e.message, true); } };
+$('pw-ok').onclick = async () => { try { toast((await api(PW, { teil: 'passwoerter', aktion: 'neu', passwort: $('pw-new').value })).meldung); $('pw-new').value = ''; pwLoad(); } catch (e) { toast(e.message, true); } };
 const tick = () => { const n = new Date(), [a, z] = $('clock').children; a.textContent = n.toLocaleTimeString('de-DE', { hour: '2-digit', minute: '2-digit' }); z.textContent = n.toLocaleDateString('de-DE', { weekday: 'long' }); };
 tick(); setInterval(tick, 10000);
 $('here').textContent = location.origin;
