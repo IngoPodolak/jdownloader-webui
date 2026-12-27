@@ -185,7 +185,7 @@ def _check_ha(status, body):
     if status == 200:
         return True, "Direkt erreichbar, Zertifikat gültig."
     if status == 400:
-        return False, "Zertifikat gültig, aber Home Assistant lehnt den Verteiler ab. Er fehlt noch bei den vertrauenswürdigen Proxys (Schritt „Verteiler“)."
+        return False, "Zertifikat gültig, aber Home Assistant lehnt den Verteiler ab. Er fehlt noch bei den vertrauenswürdigen Proxys unter Einstellungen → System → Netzwerk → HTTP-Server."
     return False, f"Zertifikat gültig, aber Home Assistant antwortet nicht richtig (Fehler {status})."
 
 

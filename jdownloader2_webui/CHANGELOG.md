@@ -1,5 +1,9 @@
 # Änderungen
 
+## 26.09.1-36
+
+- Assistent „Zuhause direkt“: Anleitung für vertrauenswürdige Proxys an Home Assistant ab 2026.8 angepasst (jetzt in der Oberfläche statt in der configuration.yaml).
+
 ## 26.09.1-35
 
 - Assistent „Zuhause direkt“: Knöpfe öffnen direkt die richtige App in Home Assistant, und es steht deutlicher da, wohin die Einstellungen gehören.
