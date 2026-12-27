@@ -6,15 +6,19 @@
 <section class="card"><div class="speed"><div><div class="big"><b id="sp">0,0</b><span id="un">MB/s</span></div><p class="mu" id="info" style="margin-top:8px">&nbsp;</p></div><div id="clock" style="flex:none"><span></span><small></small></div><button class="ic wa" id="run" aria-label="Downloads starten oder anhalten" hidden></button></div><svg class="graph" viewBox="0 0 595 150" preserveAspectRatio="none" role="img" aria-label="Tempo der letzten 10 Minuten"><defs><linearGradient id="g" x1="0" y1="0" x2="0" y2="1"><stop stop-color="var(--ac)" stop-opacity=".42"/><stop offset="1" stop-color="var(--ac)" stop-opacity="0"/></linearGradient></defs><path id="ga" fill="url(#g)"/><path id="gl" fill="none" stroke="var(--ac)" stroke-width="2.5" vector-effect="non-scaling-stroke"/></svg></section>
 <div class="sep" id="dls">Downloads<a href="/listen#downloads" class="mu" style="order:2;font-weight:500">alle anzeigen</a></div><div class="grid" id="list" style="grid-template-columns:1fr"></div></div>
 <div class="col"><div class="pill" id="disk" hidden><span class="ic"><svg><use href="#i-disk"/></svg></span><span class="t"><b id="free"></b><small id="dir"></small></span></div>
+<div class="col" id="traffic" hidden></div>
 <div class="sep">Links senden</div>
 <button id="drop" data-pop="p-add"><span class="ic ac"><svg><use href="#i-plus"/></svg></span><b>Links hierher ziehen</b><small>oder antippen und einfügen · auch .dlc und .txt</small></button>
 <div class="two"><button class="pill" data-pop="p-ext"><span class="ic"><svg><use href="#i-puzzle"/></svg></span><span class="t"><b>Erweiterung</b><small>Rechtsklick</small></span></button>
 <button class="pill" data-pop="p-bm"><span class="ic"><svg><use href="#i-book"/></svg></span><span class="t"><b>Lesezeichen</b><small>jeder Browser</small></span></button>
 <button class="pill" data-pop="p-code"><span class="ic"><svg><use href="#i-key"/></svg></span><span class="t"><b>Kopplung</b><small>Code</small></span></button>
+<button class="pill" id="pw"><span class="ic"><svg><use href="#i-key"/></svg></span><span class="t"><b>Passwörter</b><small>für Archive</small></span></button>
 <a class="pill" id="guard" href="/waechter" hidden><span class="ic"><svg><use href="#i-clock"/></svg></span><span class="t"><b>Link-Wächter</b><small>öffnen</small></span></a></div>
 <button class="pill" data-pop="p-cnl" id="cnl"><span class="ic"><svg><use href="#i-pc"/></svg></span><span class="t"><b>Click'n'Load ohne Erweiterung</b><small>Windows, nur im Heimnetz</small></span></button>
 </div></div></div>
 <dialog id="p-add" data-t="Links einfügen" data-i="plus"><textarea id="links" aria-label="Links" placeholder="https://… (eine Adresse pro Zeile)"></textarea><button class="cta" id="send">Senden</button></dialog>
+<dialog id="p-tr" data-t="Traffic" data-i="bolt"><div id="tr-info"></div><p class="mu">JDownloader kennt keinen Zeitpunkt fürs Auffüllen. Die App merkt sich, wann wieder mehr da war, und schätzt daraus den nächsten. Ein leerer Account wird alle 30 Minuten neu geprüft.</p></dialog>
+<dialog id="p-pw" data-t="Passwörter" data-i="key"><p class="mu">Damit entpackt JDownloader geschützte Archive. Die Liste gilt für alle Benutzer.</p><textarea id="pw-new" aria-label="Neue Passwörter" placeholder="ein Passwort pro Zeile" style="min-height:84px"></textarea><button class="cta" id="pw-ok">Hinzufügen</button><div id="pw-list"></div></dialog>
 <dialog id="p-code" data-t="Kopplungscode" data-i="key"><p>Damit verbindest du Erweiterung und Lesezeichen. Nach der Anmeldung mit Home Assistant steht dein eigener Code schon hier.</p><input type="text" id="code" placeholder="xxxx-xxxx-xxxx-xxxx" autocomplete="off" aria-label="Kopplungscode"><button class="cta" id="test">Speichern und testen</button></dialog>
 <dialog id="p-ext" data-t="Browser-Erweiterung" data-i="puzzle"><p>Für Chrome, Edge, Brave, Vivaldi und Opera: Rechtsklick „Mit JDownloader herunterladen“ und Click'n'Load.</p><ol><li>ZIP herunterladen und in einen Ordner entpacken, der dort bleiben kann.</li><li><code>chrome://extensions</code> öffnen und oben rechts den <b>Entwicklermodus</b> einschalten.</li><li><b>Entpackte Erweiterung laden</b> und den Ordner <code>jdownloader-link-bruecke</code> wählen.</li><li>Auf das Symbol klicken, Adressen und Kopplungscode eintragen. Diese Seite hat die Adresse <code id="here"></code>.</li></ol><a class="cta" href="/erweiterung.zip">Erweiterung herunterladen</a></dialog>
 <dialog id="p-bm" data-t="Lesezeichen" data-i="book"><p>Zieh den Knopf in die Lesezeichenleiste. Ein Klick darauf übernimmt die markierten Links einer Seite, ohne Markierung alle.</p><p class="mu">Es nutzt die Adresse, über die diese Seite gerade geöffnet ist.</p><a class="cta" id="bm" href="#">An JDownloader</a></dialog>
@@ -113,6 +117,46 @@ addEventListener('dragleave', () => { if (--depth <= 0 && depth > -1000) over(fa
 addEventListener('dragover', (e) => { if (wanted(e)) e.preventDefault(); });
 addEventListener('drop', (e) => { if (e.target.closest?.('textarea,input')) return over(false); e.preventDefault(); const own = depth < -1000; over(false); if (!own) take(dropped(e.dataTransfer), [...e.dataTransfer.files]); });
 addEventListener('paste', (e) => { if (e.target.closest?.('textarea,input') || document.querySelector('dialog[open]')) return; const l = e.clipboardData.getData('text').match(LINK); if (l) { $('links').value = [...new Set(l)].join('\n'); $('p-add').showModal(); } });
+// Traffic der Accounts, nur bei Anbietern mit Grenze
+const when = (s) => { const d = new Date(s * 1000), day = (x) => new Date(x).setHours(0, 0, 0, 0), n = Math.round((day(d) - day(Date.now())) / 864e5), t = d.toLocaleTimeString('de-DE', { hour: '2-digit', minute: '2-digit' }); return (n === 0 ? 'heute' : n === 1 ? 'morgen' : n === -1 ? 'gestern' : 'am ' + d.toLocaleDateString('de-DE', { day: 'numeric', month: 'numeric' })) + ' ' + t; };
+let spin = 0;
+function trafficRow(a) {
+  const all = Math.max(a.spitze || a.max || 0, a.rest), f = el('i', 'fill'), none = a.rest < 1e8;
+  const next = a.naechste ? (a.naechste * 1000 < Date.now() ? 'müsste wieder aufgefüllt sein' : 'neu ca. ' + when(a.naechste)) : a.zuletzt ? 'aufgefüllt ' + when(a.zuletzt) : 'Auffüllzeit noch unbekannt';
+  f.style.width = all ? a.rest / all * 100 + '%' : '0';
+  const open = el('button', 't tr', el('b', '', (none ? 'Kein Traffic' : size(a.rest) + ' übrig') + ' · ' + a.anbieter), el('small', '', [a.spitze && !none ? size(all - a.rest) + ' verbraucht' : '', next].filter(Boolean).join(' · ')));
+  open.onclick = () => {
+    $('tr-info').replaceChildren(...[['Account', a.name], ['Übrig', size(a.rest)], ['Verbraucht seit dem Auffüllen', a.spitze && size(all - a.rest)], ['Zuletzt aufgefüllt auf', a.spitze && size(a.spitze)], ['Maximum laut JDownloader', a.max && size(a.max)], ['Zuletzt aufgefüllt', a.zuletzt && when(a.zuletzt)], ['Voraussichtlich wieder mehr', a.naechste ? 'ca. ' + when(a.naechste) : 'noch unbekannt'], ['Meldung', a.fehler]].filter((x) => x[1]).map(([k, v]) => el('div', 'line', el('span', 't', el('small', '', k), el('b', '', v)))));
+    $('p-tr').querySelector('.pill b').textContent = 'Traffic bei ' + a.anbieter; $('p-tr').showModal();
+  };
+  const row = el('div', 'pill', f, el('span', 'ic' + (a.rest < 2e9 ? ' wa' : ''), icon('bolt')), open);
+  if (me.admin) { const b = el('button', 'ic s' + (Date.now() < spin ? ' spin' : ''), icon('again')); b.title = 'Traffic neu abfragen'; b.setAttribute('aria-label', b.title); b.onclick = renew; row.append(b); }
+  return row;
+}
+async function loadTraffic() {
+  if (document.hidden || stop || !remember('code')) return;
+  try { const { traffic } = await api('/api/traffic'); $('traffic').hidden = !traffic.length; $('traffic').replaceChildren(...traffic.map(trafficRow)); } catch { /* beim nächsten Mal */ }
+}
+async function renew() {
+  try { toast((await api('/api/traffic', {})).meldung); spin = Date.now() + 9000; for (const t of [0, 3000, 6000, 9500]) setTimeout(loadTraffic, t); } catch (e) { toast(e.message, true); }
+}
+setInterval(loadTraffic, 60000); document.addEventListener('visibilitychange', loadTraffic);
+
+// Gemeinsame Passwortliste: hinzufügen darf jeder, ansehen und entfernen nur ein Administrator
+const PW = '/api/verwaltung';
+async function pwLoad() {
+  if (!me.admin) return $('pw-list').replaceChildren();
+  try {
+    const { passwoerter } = await api(PW + '?teil=passwoerter');
+    $('pw-list').replaceChildren(el('p', 'mu', passwoerter.length ? passwoerter.length + (passwoerter.length === 1 ? ' Passwort' : ' Passwörter') : 'Noch keine Passwörter gespeichert.'), ...passwoerter.map((p) => {
+      const b = el('button', 'ic', icon('trash')); let sure = false; b.title = 'Passwort entfernen'; b.setAttribute('aria-label', b.title);
+      b.onclick = async () => { if (!sure) { sure = true; b.className = 'ic er'; b.title = 'Zum Entfernen noch einmal tippen'; toast(b.title); setTimeout(() => { sure = false; b.className = 'ic'; b.title = 'Passwort entfernen'; }, 4000); return; } try { toast((await api(PW, { teil: 'passwoerter', aktion: 'loeschen', passwort: p })).meldung); } catch (e) { toast(e.message, true); } pwLoad(); };
+      return el('div', 'line', el('span', 'ic', icon('key')), el('span', 't', el('b', '', p)), b);
+    }));
+  } catch (e) { $('pw-list').replaceChildren(el('p', 'mu', e.message)); }
+}
+$('pw').onclick = () => { $('pw-new').value = ''; $('p-pw').showModal(); pwLoad(); };
+$('pw-ok').onclick = async () => { try { toast((await api(PW, { teil: 'passwoerter', aktion: 'neu', passwort: $('pw-new').value })).meldung); $('pw-new').value = ''; if (me.admin) pwLoad(); else $('p-pw').close(); } catch (e) { toast(e.message, true); } };
 const tick = () => { const n = new Date(), [a, z] = $('clock').children; a.textContent = n.toLocaleTimeString('de-DE', { hour: '2-digit', minute: '2-digit' }); z.textContent = n.toLocaleDateString('de-DE', { weekday: 'long' }); };
 tick(); setInterval(tick, 10000);
 $('here').textContent = location.origin;
@@ -120,6 +164,6 @@ $('bm').href = "javascript:(()=>{const s=getSelection(),n=!s||s.isCollapsed,u=[.
 $('bm').onclick = (e) => { e.preventDefault(); toast('Bitte in die Lesezeichenleiste ziehen.'); };
 $('cnl').hidden = !/^[\d.]+$|\.local$|^[^.]+$/.test(location.hostname);
 $('on').textContent = 'netsh interface portproxy add v4tov4 listenaddress=127.0.0.1 listenport=9666 connectaddress=' + (/^\d+(\.\d+){3}$/.test(location.hostname) ? location.hostname : 'IP-VON-HOME-ASSISTANT') + ' connectport=' + (location.port || 80);
-const signed = (j) => { $('out').hidden = !j.angemeldet; $('guard').hidden = !j.admin; viewSwitch($('view'), load); $('code').value = remember('code'); load(); };
+const signed = (j) => { $('out').hidden = !j.angemeldet; $('guard').hidden = !j.admin; viewSwitch($('view'), load); $('code').value = remember('code'); load(); loadTraffic(); };
 ready.then(signed);
 </script></html>

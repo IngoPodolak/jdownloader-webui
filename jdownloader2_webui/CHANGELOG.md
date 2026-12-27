@@ -1,5 +1,10 @@
 # Änderungen
 
+## 26.09.1-31
+
+- Startseite: Traffic der Accounts mit Rest, Verbrauch und Knopf zum Neuabfragen. JDownloader kennt keinen Zeitpunkt fürs Auffüllen; die App merkt sich deshalb, wann wieder mehr da ist, und nennt ab dem zweiten Mal den voraussichtlich nächsten Zeitpunkt. Leere Accounts werden alle 30 Minuten neu geprüft.
+- Startseite: Passwortliste für Archive direkt erreichbar.
+
 ## 26.09.1-30
 
 - Downloads und Linksammler: Pakete nutzen auf breiten Bildschirmen die ganze Breite.

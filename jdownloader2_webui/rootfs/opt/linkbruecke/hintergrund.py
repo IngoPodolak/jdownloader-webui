@@ -7,6 +7,7 @@ import anmeldung
 import captcha
 import fragen
 from benutzer import write
+from traffic import STEP as TRAFFIC_STEP
 from waechter import Unreachable, WatchError, call
 
 FILE = Path(os.environ.get("LB_TIMES", "/config/linkbruecke_zeit.json"))
@@ -81,7 +82,7 @@ def notify(service, title, text):
 
 
 class Background:
-    def __init__(self, users, owners, filing):
+    def __init__(self, users, owners, filing, usage):
         self.users, self.owners, self.lock = users, owners, threading.RLock()
         self.plan = {"an": False, "von": "08:00", "bis": "22:00", "tempo": 10, "drin": False}
         try:
@@ -89,7 +90,7 @@ class Background:
         except (OSError, ValueError, TypeError):
             pass
         self.open, self.told, self.error = None, None, ""
-        for job, name, step in ((self.speed, "tempo", STEP), (self.news, "meldungen", STEP), (fragen.try_list, "fragen", min(STEP, 3)), (filing.run, "ablage", min(STEP, 3))):
+        for job, name, step in ((self.speed, "tempo", STEP), (self.news, "meldungen", STEP), (fragen.try_list, "fragen", min(STEP, 3)), (filing.run, "ablage", min(STEP, 3)), (usage.run, "traffic", TRAFFIC_STEP)):
             threading.Thread(target=self.loop, args=(job, step), name=name, daemon=True).start()
 
     @staticmethod

@@ -21,6 +21,7 @@ import captcha
 import hintergrund
 import listen
 import freigaben
+import traffic
 import ordner
 import uebersicht
 import verwaltung
@@ -314,6 +315,7 @@ class Handler(BaseHTTPRequestHandler):
             "/api/ordner": lambda me: ordner.browse(me, q.get("pfad", "")) if q.get("blaettern") == "1" else ordner.children(me, q["pfad"]) if q.get("pfad") else ordner.listing(me),
             "/api/captcha": lambda me: captcha.detail(q["id"], owners, me) if q.get("id") else captcha.listing(owners, me, everything),
             "/api/uebersicht": lambda me: self.server.overview.data(owners, me, everything),
+            "/api/traffic": lambda me: self.server.traffic.data(me),
             "/api/design": lambda me: hintergrund.design(),
             "/api/verwaltung": lambda me: verwaltung.read(q.get("teil"), self.server, me),
             "/api/waechter": lambda me: me.need_admin() or self.server.watcher.listing(),
@@ -344,7 +346,7 @@ class Handler(BaseHTTPRequestHandler):
             return self.native("POST")
         if path.startswith("/jd/"):
             return self.surface()
-        if path not in ("/api/add", "/api/cnl", "/api/waechter", "/api/uebersicht", "/api/liste", "/api/ordner", "/api/captcha", "/api/verwaltung"):
+        if path not in ("/api/add", "/api/cnl", "/api/waechter", "/api/uebersicht", "/api/liste", "/api/ordner", "/api/captcha", "/api/verwaltung", "/api/traffic"):
             self.close_connection = True
             return self.send(404, {"ok": False, "meldung": "Nicht gefunden."})
         me = self.authorized()
@@ -364,6 +366,7 @@ class Handler(BaseHTTPRequestHandler):
             "/api/ordner": lambda: ordner.favorite(me, data),
             "/api/captcha": lambda: captcha.act(data, owners, me),
             "/api/uebersicht": lambda: self.server.overview.act(data, owners, me, everything),
+            "/api/traffic": lambda: self.server.traffic.refresh(me),
             "/api/verwaltung": lambda: verwaltung.act(data, self.server, me),
             "/api/waechter": lambda: me.need_admin() or guard[str(data.get("aktion"))](),
         }
@@ -439,7 +442,8 @@ def main():
     srv.watcher = waechter.start()
     srv.overview = uebersicht.Overview()
     srv.filing = ablage.Filing(srv.users, srv.owners, srv.watcher)
-    srv.background = hintergrund.Background(srv.users, srv.owners, srv.filing)
+    srv.traffic = traffic.Traffic()
+    srv.background = hintergrund.Background(srv.users, srv.owners, srv.filing, srv.traffic)
     print(f"Link-Bruecke bereit auf Port {PORT}. Kopplungscode: {srv.users.code}", flush=True)
     srv.serve_forever()
 
