@@ -1,14 +1,14 @@
-<!doctype html><html lang="de"><meta charset="utf-8"><link rel="stylesheet" href="style.css"><body class="pop">
-<header><i id="dot"></i><div><b id="state">Verbinde …</b><small id="where"></small></div><button class="round" id="gear" title="Einstellungen" aria-label="Einstellungen"><svg viewBox="0 0 24 24"><path d="M4 7h10M18 7h2M4 17h2M10 17h10M16 5v4M8 15v4"/></svg></button></header>
+<!doctype html><html lang="de"><meta charset="utf-8"><title>JDownloader</title><link rel="stylesheet" href="design.css"><link rel="stylesheet" href="style.css"><script src="design.js"></script><script src="look.js"></script><body class="pop">
+<header class="pill"><span class="ic logo"><img src="icon48.png" alt=""><i id="dot"></i></span><span class="t"><b id="state">Verbinde …</b><small id="where"></small></span><button class="ic s" id="gear" title="Einstellungen" aria-label="Einstellungen"><svg viewBox="0 0 24 24"><path d="M4 7h10M18 7h2M4 17h2M10 17h10M16 5v4M8 15v4"/></svg></button></header>
 <main id="live" hidden>
-<section class="box"><div><span id="speed">0,0</span> MB/s<small id="info"></small></div><button class="round" id="run" hidden></button></section>
-<button id="ask" hidden></button><div id="packs"></div><p class="cap-info" id="free"></p>
-<a class="big" id="page" target="_blank" rel="noopener">Webseite öffnen</a><div class="two"><a id="dls" target="_blank" rel="noopener">Downloads</a><a id="lgs" target="_blank" rel="noopener">Linksammler</a></div>
+<section class="card"><div class="t"><p><b id="speed">0,0</b> MB/s</p><small id="info"></small></div><button class="ic" id="run" hidden></button></section>
+<button class="cta wa" id="ask" hidden></button><div id="packs"></div>
+<a class="cta" id="page" target="_blank" rel="noopener">Webseite öffnen</a><div class="two"><a class="chip" id="dls" target="_blank" rel="noopener">Downloads</a><a class="chip" id="lgs" target="_blank" rel="noopener">Linksammler</a></div><p class="cap-info" id="free"></p>
 </main>
-<section id="setup" hidden><h1>Einstellungen</h1>
-<label>Adresse zuhause<input type="text" id="url" placeholder="http://homeassistant.local:9667"></label>
-<label>Adresse unterwegs (optional)<input type="text" id="away" placeholder="https://links.example.com"></label>
-<label>Kopplungscode<input type="password" id="code" placeholder="xxxx-xxxx-xxxx-xxxx" autocomplete="off"></label>
-<label class="c"><input type="checkbox" id="caps"> Captchas und Rückfragen (z. B. Passwort) als Fenster anzeigen</label>
-<button id="save">Speichern und testen</button><p id="msg" role="status"></p>
-<details id="log"><summary>Click'n'Load-Protokoll</summary><p class="cap-info" id="trace"></p></details><p id="sites"></p><button class="g" id="reset" hidden>Freigaben löschen</button></section><script src="popup.js"></script></body></html>
+<section class="card" id="setup" hidden><h1>Einstellungen</h1>
+<label class="f"><span>Adresse zuhause</span><input type="text" id="url" placeholder="http://homeassistant.local:9667"></label>
+<label class="f"><span>Adresse unterwegs (optional)</span><input type="text" id="away" placeholder="https://links.example.com"></label>
+<label class="f"><span>Kopplungscode</span><input type="password" id="code" placeholder="xxxx-xxxx-xxxx-xxxx" autocomplete="off"></label>
+<label class="f c"><input type="checkbox" id="caps"><span>Captchas und Rückfragen (z. B. Passwort) als Fenster anzeigen</span></label>
+<button class="cta" id="save">Speichern und testen</button><p id="msg" role="status"></p>
+<details id="log"><summary>Click'n'Load-Protokoll</summary><p class="cap-info" id="trace"></p></details><p class="cap-info" id="sites"></p><button class="chip" id="reset" hidden>Freigaben löschen</button></section><script src="popup.js"></script></body></html>

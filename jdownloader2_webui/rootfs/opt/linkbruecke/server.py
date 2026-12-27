@@ -293,7 +293,8 @@ class Handler(BaseHTTPRequestHandler):
         if path == "/erweiterung.zip":
             buf = io.BytesIO()
             with zipfile.ZipFile(buf, "w", zipfile.ZIP_DEFLATED) as z:
-                for f in sorted((HERE / "extension").iterdir()):
+                # design.css und design.js der Webseite kommen mit hinein, damit die Fenster gleich aussehen
+                for f in [*sorted((HERE / "extension").iterdir()), HERE / "design.css", HERE / "design.js"]:
                     z.write(f, "jdownloader-link-bruecke/" + f.name)
             return self.send(200, buf.getvalue(), "application/zip", {
                 "Content-Disposition": 'attachment; filename="jdownloader-link-bruecke.zip"'})

@@ -1,5 +1,10 @@
 # Änderungen
 
+## 26.09.1-30
+
+- Downloads und Linksammler: Pakete nutzen auf breiten Bildschirmen die ganze Breite.
+- Browser-Erweiterung 1.7.0: Alle Fenster (Symbol, Click'n'Load-Nachfrage, Captchas und Rückfragen) sehen aus wie die Webseite und übernehmen deren Theme. Als Symbol dient jetzt das der App. Dafür die Erweiterung einmal neu herunterladen und laden.
+
 ## 26.09.1-29
 
 - Zeilen bei Downloads und Links: Die runden Symbole haben jetzt rundum den gleichen Abstand, die Rundungen passen zusammen.

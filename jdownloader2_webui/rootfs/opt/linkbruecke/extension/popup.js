@@ -17,16 +17,17 @@ async function poll() {
     const running = !paused && !['IDLE', 'STOPPED_STATE', 'STOPPING', ''].includes(s.zustand);
     $('dot').className = 'ok'; $('state').textContent = 'Verbunden'; $('where').textContent = [s.name, s.base === url ? 'Heimnetz' : 'unterwegs', running ? 'lädt' : paused ? 'pausiert' : 'angehalten'].filter(Boolean).join(' · ');
     $('speed').textContent = num(s.tempo / 1e6); $('info').textContent = s.anzahl ? [s.aktiv + ' aktiv', s.wartend + ' wartend', s.rest && 'noch ' + span(s.rest)].filter(Boolean).join(' · ') : 'Keine Downloads';
-    $('run').hidden = !s.admin; $('run').title = running ? 'Downloads anhalten' : 'Downloads starten'; $('run').setAttribute('aria-label', $('run').title); $('run').replaceChildren(icon(running ? 'M9 5v14M15 5v14' : 'M7 5l12 7-12 7z'));
+    $('run').hidden = !s.admin; $('run').title = running ? 'Downloads anhalten' : 'Downloads starten'; $('run').setAttribute('aria-label', $('run').title); $('run').className = 'ic ' + (running ? 'wa' : 'ok'); $('run').replaceChildren(icon(running ? 'M9 5v14M15 5v14' : 'M7 5l12 7-12 7z'));
     $('run').onclick = async () => { $('run').disabled = true; try { await ask('/api/uebersicht', { aktion: running ? 'pause' : 'start' }); } catch (e) { $('info').textContent = e.message; } $('run').disabled = false; setTimeout(poll, 400); };
     $('packs').replaceChildren(...s.pakete.filter((p) => !p.fertig).slice(0, 3).map((p) => {
-      const pct = p.gesamt ? Math.min(100, p.geladen / p.gesamt * 100) : 0, e = make('div', 'pk'), f = make('i'); f.style.width = pct + '%'; e.title = p.name;
-      e.append(f, make('b', '', p.name), make('small', '', [Math.floor(pct) + ' %', size(p.gesamt), !p.an ? 'übersprungen' : p.laeuft ? size(p.tempo) + '/s' : 'wartet'].join(' · '))); return e;
+      const pct = p.gesamt ? Math.min(100, p.geladen / p.gesamt * 100) : 0, e = make('div', 'pack pk'), row = make('div', 'pill'), f = make('i', 'fill'), c = make('span', 'ic' + (p.an && p.laeuft ? ' ac' : '')), t = make('span', 't'); f.style.width = pct + '%'; e.title = p.name;
+      c.append(icon(!p.an ? 'M9 5v14M15 5v14' : p.laeuft ? 'M12 4v11m0 0-4.5-4.5M12 15l4.5-4.5M5 20h14' : 'M12 3a9 9 0 1 0 0 18 9 9 0 0 0 0-18zM12 7v5l3 2'));
+      t.append(make('b', '', p.name), make('small', '', [Math.floor(pct) + ' %', size(p.gesamt), !p.an ? 'übersprungen' : p.laeuft ? size(p.tempo) + '/s' : 'wartet'].join(' · '))); row.append(f, c, t); e.append(row); return e;
     }));
     $('ask').hidden = !q.captchas.length; $('ask').textContent = q.captchas.length > 1 ? q.captchas.length + ' Fragen beantworten' : (q.captchas[0]?.titel || 'Captcha wartet') + ' – beantworten';
     $('free').textContent = s.frei === null ? '' : size(s.frei) + ' frei';
     $('page').href = site + '/'; $('dls').href = site + '/listen#downloads'; $('lgs').href = site + '/listen#sammler';
-    $('live').hidden = false; $('setup').hidden = !wanted;
+    freshLook(); $('live').hidden = false; $('setup').hidden = !wanted;
   } catch (e) {
     if (e.status === 401 || e.status === 429) stop = true;
     off('Nicht verbunden', e.message);

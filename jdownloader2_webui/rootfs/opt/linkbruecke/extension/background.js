@@ -108,7 +108,7 @@ async function handleCnl(data, sender) {
     // Eine offene Nachfrage je Seite, höchstens fünf insgesamt
     if (Object.values(pending).some((p) => p.host === host) || Object.keys(pending).length >= 5) return;
     const id = crypto.randomUUID();
-    const win = await chrome.windows.create({ url: 'confirm.html?id=' + id, type: 'popup', width: 440, height: 300 });
+    const win = await chrome.windows.create({ url: 'confirm.html?id=' + id, type: 'popup', width: 440, height: 390 });
     pending[id] = { ...item, win: win.id };
     await chrome.storage.session.set({ pending });
   });
@@ -154,7 +154,7 @@ async function checkCaptchas() {
 async function openCaptchaWindow() {
   const [tab] = await chrome.tabs.query({ url: chrome.runtime.getURL('captcha.html') });
   if (tab) return chrome.windows.update(tab.windowId, { focused: true });
-  return chrome.windows.create({ url: 'captcha.html', type: 'popup', width: 460, height: 560 });
+  return chrome.windows.create({ url: 'captcha.html', type: 'popup', width: 460, height: 600 });
 }
 async function openWidget(c) {
   const w = c?.widget; let page;
@@ -163,7 +163,7 @@ async function openWidget(c) {
   // robots.txt: leere Textseite unter derselben Adresse, ohne Werbung und Skripte
   const win = await chrome.windows.create({ url: 'https://' + page.hostname + '/robots.txt', type: 'popup', width: 460, height: 680 });
   const { widgets = {} } = await chrome.storage.session.get('widgets');
-  widgets[win.tabs[0].id] = { id: c.id, host: page.hostname, w: { ...w, art: c.art } };
+  widgets[win.tabs[0].id] = { id: c.id, host: page.hostname, w: { ...w, art: c.art, farben: (await chrome.storage.local.get('farben')).farben } };
   await chrome.storage.session.set({ widgets });
   const t = await chrome.tabs.get(win.tabs[0].id); if (t.status === 'complete') await inject(t);
 }

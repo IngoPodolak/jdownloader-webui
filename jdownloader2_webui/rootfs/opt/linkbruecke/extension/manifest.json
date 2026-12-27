@@ -1,14 +1,14 @@
 {
   "manifest_version": 3,
   "name": "JDownloader Link-Brücke",
-  "version": "1.6.0",
+  "version": "1.7.0",
   "description": "Sendet Links per Rechtsklick und Click'n'Load direkt an JDownloader in Home Assistant, zuhause und unterwegs.",
   "minimum_chrome_version": "119",
   "permissions": ["contextMenus", "storage", "scripting", "activeTab", "notifications", "alarms"],
   "host_permissions": ["http://*/*", "https://*/*"],
   "background": {"service_worker": "background.js"},
   "action": {"default_popup": "popup.html", "default_title": "JDownloader Link-Brücke"},
-  "icons": {"48": "icon48.png", "128": "icon128.png"},
+  "icons": {"16": "icon16.png", "48": "icon48.png", "128": "icon128.png"},
   "content_scripts": [
     {"matches": ["http://*/*", "https://*/*"], "js": ["relay.js"], "run_at": "document_start", "all_frames": true, "match_about_blank": true, "match_origin_as_fallback": true},
     {"matches": ["http://*/*", "https://*/*"], "js": ["hook.js"], "run_at": "document_start", "all_frames": true, "match_about_blank": true, "match_origin_as_fallback": true, "world": "MAIN"}

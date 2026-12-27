@@ -7,3 +7,9 @@ window.addEventListener('message', (e) => {
   if (kind !== 1) return;
   chrome.runtime.sendMessage({ type: 'cnl', data: e.data.data }).catch(() => {});
 });
+// Auf der eigenen Webseite: deren Design für die Fenster der Erweiterung merken
+if (window === top) chrome.storage.local.get(['url', 'away']).then(({ url, away }) => {
+  if (![url, away].includes(location.origin)) return;
+  const read = () => { try { const s = localStorage; if (chrome.runtime?.id) chrome.storage.local.set({ look: { theme: s.getItem('theme') || '', dashboard: s.getItem('dashboard') || '' } }); } catch { /* Speicher gesperrt */ } };
+  read(); new MutationObserver(read).observe(document.documentElement, { attributes: true, attributeFilter: ['data-theme', 'data-nine', 'style'] });
+}).catch(() => {});
