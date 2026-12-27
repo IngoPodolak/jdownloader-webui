@@ -1,5 +1,9 @@
 # Änderungen
 
+## 26.09.1-37
+
+- Assistent „Zuhause direkt“ erkennt vor dem Router-Schritt, wenn Cloudflare für die Domain ECH-Schlüssel verteilt. Damit öffnen Chrome und Edge die umgeleiteten Adressen nicht. Er nennt die möglichen Auswege.
+
 ## 26.09.1-36
 
 - Assistent „Zuhause direkt“: Anleitung für vertrauenswürdige Proxys an Home Assistant ab 2026.8 angepasst (jetzt in der Oberfläche statt in der configuration.yaml).

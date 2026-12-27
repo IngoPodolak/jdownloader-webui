@@ -36,7 +36,7 @@ function wayOpen(w) {
     $('waybox').replaceChildren(...(all.length > 2 ? [P('Schritt ' + (at + 1) + ' von ' + all.length, 'mu')] : []), el('h2', '', title), ...body.filter(Boolean), ...(next ? [run] : []), nav);
     $('p-way').scrollTop = 0;
   };
-  const results = (list, info, only) => { list.replaceChildren(...info.pruefung.filter((r) => !only || r.was === only).map((r) => { const l = line(r.ok ? 'check' : 'off', r.ok ? 'ok' : 'wa', (r.was === 'router' ? 'Router: ' : 'Verteiler: ') + r.name, ''); return el('div', '', l, P(r.text, 'mu')); })); };
+  const results = (list, info, only) => { list.replaceChildren(...info.pruefung.filter((r) => !only || r.was === only).map((r) => { const l = line(r.ok ? 'check' : 'off', r.ok ? 'ok' : 'wa', ({ router: 'Router: ', ech: 'Cloudflare: ' }[r.was] || 'Verteiler: ') + r.name, ''); return el('div', '', l, P(r.text, 'mu')); })); };
 
   const wayPick = () => ({ title: 'Wie kommst du von unterwegs auf Home Assistant?', body: WAYS.map(([id, name, sub]) => { const b = el('button', 'pill', el('span', 'ic' + (w.weg === id ? ' ac' : ''), icon(w.weg === id ? 'check' : id === 'keiner' ? 'home' : 'link')), el('span', 't', el('b', '', name), el('small', '', sub))); b.setAttribute('aria-pressed', w.weg === id); b.onclick = async () => { w.weg = id; noDns = false; try { await save(); go(1); } catch (e) { toast(e.message, true); } }; return b; }) });
 
@@ -77,10 +77,12 @@ function wayOpen(w) {
 
   const ownProxy = () => ({ title: 'Reverse-Proxy ergänzen', body: [P('Dein Reverse-Proxy hat schon ein Zertifikat. Er muss nur beide Adressen kennen:'), steps([code(w.ha), ' führt wie bisher zu Home Assistant.'], ...(w.jd ? [[code(w.jd), ' führt zu ', code('http://IP-VON-HOME-ASSISTANT:9667'), '. WebSockets einschalten und die Header ', code('Host'), ', ', code('X-Forwarded-For'), ' und ', code('X-Forwarded-Proto'), ' weitergeben.']] : []), 'Für beide muss ein gültiges Zertifikat hinterlegt sein, auf Port 443.')], next: () => {} });
 
+  const echHelp = () => el('div', '', P('Das muss vorher weg, sonst sind die Adressen zuhause in vielen Browsern nicht erreichbar. Eine der drei Möglichkeiten reicht:'), steps(['Bei Cloudflare unter ', el('b', '', 'SSL/TLS → Edge Certificates'), ' „Encrypted ClientHello (ECH)“ ausschalten. In kostenlosen Tarifen fehlt der Schalter meist.'], ['Über die Schnittstelle von Cloudflare: die Zonen-Einstellung ', code('ech'), ' auf ', code('off'), ' setzen. Laut Berichten klappt das auch in manchen kostenlosen Tarifen.'], 'HTTPS-Einträge im eigenen DNS sperren, z. B. mit AdGuard Home. Diese Prüfung bleibt dann orange, das ist in Ordnung.'));
   const test = () => {
-    const list = el('div'), run = async () => { list.replaceChildren(P('Prüfe …', 'mu')); try { const j = await post({ aktion: 'pruefen' }); results(list, j, 'verteiler'); return j.pruefung.filter((r) => r.was === 'verteiler').every((r) => r.ok); } catch (e) { list.replaceChildren(P(e.message)); return false; } };
+    let ech = false, sure = false;
+    const list = el('div'), run = async () => { list.replaceChildren(P('Prüfe …', 'mu')); try { const j = await post({ aktion: 'pruefen' }); results(list, { pruefung: j.pruefung.filter((r) => r.was !== 'router') }); ech = j.pruefung.some((r) => r.was === 'ech'); if (ech) list.append(echHelp()); return j.pruefung.filter((r) => r.was === 'verteiler').every((r) => r.ok); } catch (e) { list.replaceChildren(P(e.message)); return false; } };
     run();
-    return { title: 'Prüfen, bevor der Router umgestellt wird', body: [P('Erst wenn hier alles grün ist, geht es an den Router. Sonst wären die Adressen zuhause nicht mehr erreichbar.'), list, el('div', 'chips', chip('Noch einmal prüfen', run))], next: async () => { if (!await run()) { toast('Noch nicht alles grün.', true); return false; } } };
+    return { title: 'Prüfen, bevor der Router umgestellt wird', body: [P('Erst wenn hier alles grün ist, geht es an den Router. Sonst wären die Adressen zuhause nicht mehr erreichbar.'), list, el('div', 'chips', chip('Noch einmal prüfen', run))], next: async () => { if (!await run()) { toast('Noch nicht alles grün.', true); return false; } if (ech && !sure) { sure = true; toast('ECH ist noch aktiv. Zum Fortfahren trotzdem noch einmal drücken.', true); return false; } } };
   };
 
   const router = () => {
@@ -100,7 +102,7 @@ function wayOpen(w) {
   const done = () => {
     const list = el('div'), run = async () => { list.replaceChildren(P('Prüfe …', 'mu')); try { results(list, await post({ aktion: 'pruefen' })); } catch (e) { list.replaceChildren(P(e.message)); } }; run();
     return { title: 'Ergebnis', body: [list, el('div', 'chips', chip('Noch einmal prüfen', run)), w.jd && el('p', '', 'Gegenprobe: im WLAN ', link(w.jd, 'https://' + w.jd + '/verwaltung'), ' öffnen. Unter „Zuhause direkt“ steht, welchen Weg die Seite gerade nimmt.'), el('b', '', 'Wenn etwas nicht geht'), steps(
-      ...(w.weg === 'cloudflare' ? [['Chrome oder Edge meldet ', code('ERR_ECH_FALLBACK_CERTIFICATE_INVALID'), ': Bei Cloudflare unter ', el('b', '', 'SSL/TLS → Edge Certificates'), ' „Encrypted ClientHello (ECH)“ ausschalten. Fehlt der Schalter, die HTTPS-Einträge im eigenen DNS sperren.']] : []),
+      ...(w.weg === 'cloudflare' ? [['Chrome oder Edge meldet ', code('ERR_ECH_FALLBACK_CERTIFICATE_INVALID'), ', oder die Seite lädt gar nicht: Cloudflare verteilt noch ECH-Schlüssel. Zurück zum Schritt „Prüfen“, dort steht, was hilft. Bis dahin die Einträge im Router pausieren.']] : []),
       'Ein Gerät nimmt weiter den Umweg: dort „Privates DNS“ oder „Sicheres DNS“ ausschalten oder WLAN einmal trennen. Es funktioniert auch so, nur nicht direkt.', 'Rückgängig machen: die Einträge im Router löschen. Dann läuft alles wie vorher.')] };
   };
 

@@ -196,6 +196,25 @@ def _lookup(name):
         return []
 
 
+def _ech(name):
+    """Verteilt Cloudflare fuer diesen Namen ECH-Schluessel? Dann lehnen Chrome und Edge den eigenen Verteiler ab. None = unbekannt."""
+    u = urlsplit(os.environ.get("LB_DOH", "https://cloudflare-dns.com/dns-query"))
+    c = (http.client.HTTPSConnection if u.scheme == "https" else http.client.HTTPConnection)(u.hostname, u.port, timeout=6)
+    try:
+        c.request("GET", f"{u.path}?name={name}&type=HTTPS", headers={"Accept": "application/dns-json"})
+        r = c.getresponse()
+        answers = json.loads(r.read(200_000)).get("Answer") or [] if r.status == 200 else None
+        if answers is None:
+            return None
+        # manche Antworten kommen als Text (ech=...), manche als rohe Bytes mit dem Namen cloudflare-ech.com
+        found = " ".join(str(a.get("data") or "") for a in answers if a.get("type") == 65).lower()
+        return "ech=" in found or b"cloudflare-ech.com".hex() in re.sub(r"[^0-9a-f]", "", found)
+    except (OSError, ValueError, AttributeError, http.client.HTTPException):
+        return None
+    finally:
+        c.close()
+
+
 def check(handler):
     d = _load()
     if not d.get("ha") or not d.get("ip"):
@@ -221,6 +240,10 @@ def check(handler):
         got = _lookup(name)
         out.append({"was": "router", "name": name, "ok": got == [ip], "text": f"Zeigt im Heimnetz auf {ip}." if got == [ip] else
                     "Zeigt noch ins Internet. Nach einer Änderung kann es ein paar Minuten dauern." if got else "Wird im Heimnetz nicht gefunden."})
+    if d.get("weg") == "cloudflare":
+        hit = [n for n in filter(None, (d["ha"], d.get("jd"))) if _ech(n)]
+        if hit:
+            out.append({"was": "ech", "name": hit[0], "ok": False, "text": "Cloudflare verteilt für diese Domain ECH-Schlüssel. Damit öffnen Chrome und Edge die umgeleitete Adresse nicht."})
     return {"pruefung": out, "jetzt": route(handler)}
 
 
