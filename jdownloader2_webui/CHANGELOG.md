@@ -1,5 +1,10 @@
 # Änderungen
 
+## 26.09.1-34
+
+- Neuer Assistent „Zuhause direkt“ (Verwaltung, nur Administratoren): führt Schritt für Schritt dahin, dass die Adressen von unterwegs im Heimnetz ohne Umweg über das Internet laufen. Er fragt den Fernzugang ab (Cloudflare Tunnel, andere eigene Domain oder DynDNS, eigener Reverse-Proxy, Nabu Casa, VPN), liefert passende Einstellungen zum Kopieren und Anleitungen für gängige Router und prüft alles, bevor der Router umgestellt wird. Wo eine Umleitung nicht möglich ist, sagt er das und nennt die Alternative.
+- Zu viele falsche Kopplungscodes bremsen hinter einem Reverse-Proxy nur noch das eine Gerät, wenn der Proxy `X-Real-IP` mitschickt.
+
 ## 26.09.1-33
 
 - Lesezeichen: Wird es auf der JDownloader-Seite selbst angeklickt, stehen deren eigene Menülinks nicht mehr im Feld. Der Kopplungscode ist dort nur noch zu sehen, wenn er fehlt oder nicht stimmt.

@@ -38,6 +38,22 @@ davor setzen, z. B. Cloudflare Tunnel: Hostname `links.example.com`, Ziel
 `http://<ip-von-home-assistant>:9667`. In der Erweiterung diese Adresse als
 „Adresse unterwegs“ eintragen; zuhause wird weiter der direkte Weg genutzt.
 
+### Zuhause direkt statt über das Internet
+
+**Verwaltung → Zuhause direkt** führt durch die Einrichtung, damit dieselben Adressen im Heimnetz direkt bei
+Home Assistant landen. Die App ändert dabei weder den Router noch andere Apps; sie zeigt, was einzutragen ist, legt
+auf Wunsch `/share/nginx_proxy/jdownloader.conf` für die App „NGINX Home Assistant SSL proxy“ an und prüft das Ergebnis.
+
+| Fernzugang | Umleitung |
+|---|---|
+| Cloudflare Tunnel mit eigener Domain | ja, mit eigenem Zertifikat (Let's Encrypt) |
+| andere eigene Domain, DynDNS | ja, wenn die App Let's Encrypt den DNS-Anbieter unterstützt |
+| eigener Reverse-Proxy im Heimnetz | ja, nur DNS-Einträge nötig |
+| Nabu Casa (`ui.nabu.casa`) | nein; die Home-Assistant-App kann zuhause auf die Heimnetz-Adresse wechseln |
+| VPN | nicht nötig |
+
+Der Router muss eigene DNS-Einträge können. Die FRITZ!Box kann das nicht, dort hilft z. B. AdGuard Home.
+
 Ist `ha_url` gesetzt, verlangen Startseite und JDownloader-Oberfläche die Anmeldung mit dem
 Home-Assistant-Konto (gilt 14 Tage je Browser). Um alle Anmeldungen zu beenden, die Datei
 `linkbruecke_sitzung` im Konfigurationsordner löschen und die App neu starten.

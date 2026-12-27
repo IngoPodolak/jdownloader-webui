@@ -21,6 +21,7 @@ import captcha
 import hintergrund
 import listen
 import freigaben
+import heimweg
 import traffic
 import ordner
 import uebersicht
@@ -165,7 +166,7 @@ class Handler(BaseHTTPRequestHandler):
 
     def who(self):
         """Benutzer zum mitgeschickten Kopplungscode; None bei falschem Code oder zu vielen Versuchen."""
-        sender = self.headers.get("Cf-Connecting-Ip") or self.client_address[0]
+        sender = self.headers.get("Cf-Connecting-Ip") or self.headers.get("X-Real-Ip") or self.client_address[0]
         if self.server.limit.blocked(sender):
             return None, 429, "Zu viele falsche Codes. Bitte in 10 Minuten erneut versuchen."
         me = self.server.users.by_code(self.headers.get("X-Kopplungscode") or "")
@@ -288,7 +289,7 @@ class Handler(BaseHTTPRequestHandler):
         if path in ("/", "/senden", "/waechter", "/listen", "/verwaltung"):
             page = "index.html" if path == "/" else path[1:] + ".html"
             return self.send(200, (HERE / page).read_bytes(), "text/html; charset=utf-8")
-        if path in ("/design.css", "/design.js", "/app.js", "/teile.js", "/captcha.js"):
+        if path in ("/design.css", "/design.js", "/app.js", "/teile.js", "/captcha.js", "/heimweg.js"):
             kind = "text/css" if path.endswith("css") else "text/javascript"
             return self.send(200, (HERE / ("extension" if path == "/captcha.js" else "") / path[1:]).read_bytes(), kind + "; charset=utf-8")
         if path == "/erweiterung.zip":
@@ -318,6 +319,7 @@ class Handler(BaseHTTPRequestHandler):
             "/api/traffic": lambda me: self.server.traffic.data(me),
             "/api/design": lambda me: hintergrund.design(),
             "/api/verwaltung": lambda me: verwaltung.read(q.get("teil"), self.server, me),
+            "/api/heimweg": lambda me: heimweg.read(self, me),
             "/api/waechter": lambda me: me.need_admin() or self.server.watcher.listing(),
             "/api/waechter/vorschlaege": lambda me: me.need_admin() or {"ok": True, "links": self.server.watcher.suggestions()},
         }
@@ -346,7 +348,7 @@ class Handler(BaseHTTPRequestHandler):
             return self.native("POST")
         if path.startswith("/jd/"):
             return self.surface()
-        if path not in ("/api/add", "/api/cnl", "/api/waechter", "/api/uebersicht", "/api/liste", "/api/ordner", "/api/captcha", "/api/verwaltung", "/api/traffic"):
+        if path not in ("/api/add", "/api/cnl", "/api/waechter", "/api/uebersicht", "/api/liste", "/api/ordner", "/api/captcha", "/api/verwaltung", "/api/traffic", "/api/heimweg"):
             self.close_connection = True
             return self.send(404, {"ok": False, "meldung": "Nicht gefunden."})
         me = self.authorized()
@@ -368,6 +370,7 @@ class Handler(BaseHTTPRequestHandler):
             "/api/uebersicht": lambda: self.server.overview.act(data, owners, me, everything),
             "/api/traffic": lambda: self.server.traffic.refresh(me),
             "/api/verwaltung": lambda: verwaltung.act(data, self.server, me),
+            "/api/heimweg": lambda: heimweg.act(data, self, me),
             "/api/waechter": lambda: me.need_admin() or guard[str(data.get("aktion"))](),
         }
         if path in acts:
