@@ -17,6 +17,7 @@ from waechter import WatchError
 FILE = Path(os.environ.get("LB_HOME_WAY", "/config/linkbruecke_heimweg.json"))
 CONF = Path(os.environ.get("LB_PROXY_CONF", "/share/nginx_proxy/jdownloader.conf"))
 PORT = int(os.environ.get("LB_TLS_PORT", "443"))
+INSIDE = ipaddress.ip_network("172.30.32.0/23")  # Netz der Apps in Home Assistant, von Geraeten aus nicht erreichbar
 MARK = "# Von der App JDownloader 2 (Web-Oberflaeche) angelegt."
 WAYS = ("cloudflare", "domain", "proxy", "nabu", "vpn", "keiner")
 ROUTERS = ("unifi", "fritz", "adguard", "pihole", "sense", "omada", "andere")
@@ -64,7 +65,9 @@ def _own_ip(host):
         pass
     for f in found:
         try:
-            return _address(urlsplit(f if "://" in f else "//" + f).hostname)
+            ip = _address(urlsplit(f if "://" in f else "//" + f).hostname)
+            if ipaddress.ip_address(ip) not in INSIDE:
+                return ip
         except (WatchError, ValueError):
             pass
     return ""
