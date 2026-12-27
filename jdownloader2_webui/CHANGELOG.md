@@ -1,5 +1,9 @@
 # Änderungen
 
+## 26.09.1-29
+
+- Zeilen bei Downloads und Links: Die runden Symbole haben jetzt rundum den gleichen Abstand, die Rundungen passen zusammen.
+
 ## 26.09.1-28
 
 - Ordner lassen sich durchsuchen, statt den Pfad zu tippen: beim Zielordner, beim Entpacken und bei den Benutzern. Administratoren sehen alle Ordner, andere nur die für sie freigegebenen.
