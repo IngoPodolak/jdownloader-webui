@@ -1,12 +1,16 @@
 <!doctype html><html lang="de"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>An JDownloader senden</title>
 <link rel="stylesheet" href="/design.css"><script src="/design.js"></script>
 <div class="wrap" style="max-width:720px"><header><div><h1>An JDownloader senden</h1><p class="mu t" id="src"></p></div></header><section class="card" style="padding:18px"><textarea id="l" style="min-height:42vh" aria-label="Links, einer pro Zeile" placeholder="Links, einer pro Zeile"></textarea>
-<p style="margin:12px 0"><input type="text" id="c" placeholder="Kopplungscode" aria-label="Kopplungscode" autocomplete="off"> </p><button class="cta" id="go">Senden</button><p id="m" role="status" style="margin:12px 6px 0"></p></section></div>
+<p id="cp" style="margin:12px 0"><input type="text" id="c" placeholder="Kopplungscode" aria-label="Kopplungscode" autocomplete="off"> </p><button class="cta" id="go" style="margin-top:12px">Senden</button><p id="m" role="status" style="margin:12px 6px 0"></p></section></div>
 <script>
 const $=i=>document.getElementById(i);let d={};try{d=JSON.parse(decodeURIComponent(location.hash.slice(1)))||{}}catch{}
 history.replaceState(null,'','/senden');
-$('l').value=Array.isArray(d.u)?d.u.join('\n'):'';$('src').textContent=d.s?'Quelle: '+d.s:'';
-try{$('c').value=localStorage.getItem('code')||''}catch{}
-fetch('/api/ich').then(r=>r.json()).then(j=>{if(j.code)$('c').value=j.code}).catch(()=>{});
-$('go').onclick=async()=>{const c=$('c').value.trim();$('m').textContent='Sende …';try{const r=await fetch('/api/add',{method:'POST',headers:{'Content-Type':'application/json','X-Kopplungscode':c},body:JSON.stringify({urls:$('l').value,source:typeof d.s==='string'?d.s:''})});const j=await r.json();if(r.status!==401)try{localStorage.setItem('code',c)}catch{}$('m').textContent=j.meldung}catch{$('m').textContent='Keine Verbindung.'}};
+// Links der eigenen Seite (Menü, Erweiterung …) gehören nicht dazu, auch wenn sie unter der anderen Adresse geöffnet war
+const at=u=>{try{return new URL(u).origin}catch{return''}},all=(Array.isArray(d.u)?d.u:[]).filter(u=>typeof u==='string'),from=at(d.s),mine=[location.origin];
+if(from&&all.includes(from+'/erweiterung.zip'))mine.push(from);
+$('l').value=all.filter(u=>!mine.includes(at(u))).join('\n');
+if(mine.includes(from)){d.s='';$('src').textContent='Links hier eintragen';if(!$('l').value)$('m').textContent='Das Lesezeichen funktioniert auf anderen Webseiten: dort anklicken, dann stehen deren Links hier.'}else $('src').textContent=d.s?'Quelle: '+d.s:'';
+const known=c=>{$('c').value=c;$('cp').hidden=!!c};try{known(localStorage.getItem('code')||'')}catch{}
+fetch('/api/ich').then(r=>r.json()).then(j=>{if(j.code)known(j.code)}).catch(()=>{});
+$('go').onclick=async()=>{const c=$('c').value.trim();$('m').textContent='Sende …';try{const r=await fetch('/api/add',{method:'POST',headers:{'Content-Type':'application/json','X-Kopplungscode':c},body:JSON.stringify({urls:$('l').value,source:typeof d.s==='string'?d.s:''})});const j=await r.json();if(r.status===401)$('cp').hidden=false;else try{localStorage.setItem('code',c)}catch{}$('m').textContent=j.meldung}catch{$('m').textContent='Keine Verbindung.'}};
 </script></html>

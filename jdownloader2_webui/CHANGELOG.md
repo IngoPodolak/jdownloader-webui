@@ -1,5 +1,9 @@
 # Änderungen
 
+## 26.09.1-33
+
+- Lesezeichen: Wird es auf der JDownloader-Seite selbst angeklickt, stehen deren eigene Menülinks nicht mehr im Feld. Der Kopplungscode ist dort nur noch zu sehen, wenn er fehlt oder nicht stimmt.
+
 ## 26.09.1-32
 
 - Die gemeinsame Passwortliste für Archive können jetzt alle Benutzer ansehen, auch als Vorschlag bei Passwortfragen. Löschen dürfen weiterhin nur Administratoren.
