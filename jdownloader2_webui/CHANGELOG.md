@@ -1,5 +1,9 @@
 # Änderungen
 
+## 26.09.1-35
+
+- Assistent „Zuhause direkt“: Knöpfe öffnen direkt die richtige App in Home Assistant, und es steht deutlicher da, wohin die Einstellungen gehören.
+
 ## 26.09.1-34
 
 - Neuer Assistent „Zuhause direkt“ (Verwaltung, nur Administratoren): führt Schritt für Schritt dahin, dass die Adressen von unterwegs im Heimnetz ohne Umweg über das Internet laufen. Er fragt den Fernzugang ab (Cloudflare Tunnel, andere eigene Domain oder DynDNS, eigener Reverse-Proxy, Nabu Casa, VPN), liefert passende Einstellungen zum Kopieren und Anleitungen für gängige Router und prüft alles, bevor der Router umgestellt wird. Wo eine Umleitung nicht möglich ist, sagt er das und nennt die Alternative.

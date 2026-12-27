@@ -7,6 +7,8 @@ const steps = (...items) => el('ol', '', ...items.map((i) => el('li', '', ...[i]
 const code = (t) => el('code', '', t);
 const link = (t, href) => Object.assign(el('a', '', t), { href, target: '_blank', rel: 'noopener' });
 const pick = (label, list, value) => { const s = el('select', '', ...list.map(([v, n]) => Object.assign(el('option', '', n), { value: v }))); if (value) s.value = value; return Object.assign(el('label', 'f', el('span', '', label), s), { input: s }); };
+// Öffnet die Seite genau dieser App in Home Assistant, damit der Text nicht in der falschen landet
+const openApp = (name, slug) => { const a = link(name + ' öffnen', 'https://my.home-assistant.io/redirect/supervisor_addon/?addon=' + slug); a.className = 'chip go'; return el('div', 'chips', a); };
 function copyBox(text) {
   const b = chip('Kopieren', async () => {
     try { await navigator.clipboard.writeText(text); } catch { const t = el('textarea'); t.value = text; $('waybox').append(t); t.select(); const ok = document.execCommand('copy'); t.remove(); if (!ok) return toast('Bitte von Hand markieren und kopieren.', true); }
@@ -49,12 +51,12 @@ function wayOpen(w) {
       dns = list.input.value; noDns = false; const more = dns === 'mehr';
       const secret = cf ? '  provider: dns-cloudflare\n  cloudflare_api_token: HIER-DEIN-TOKEN' : dns === 'dns-duckdns' ? '  provider: dns-duckdns\n  duckdns_token: HIER-DEIN-TOKEN' : '  provider: ' + (more ? 'dns-…' : dns) + '\n  # Zugangsdaten wie in der Anleitung der App';
       const yaml = 'email: name@example.com\ndomains:\n' + both().map((n) => '  - ' + n + '\n').join('') + 'keyfile: privkey.pem\ncertfile: fullchain.pem\nchallenge: dns\ndns:\n' + secret + '\n';
-      box.replaceChildren(...[steps(
+      box.replaceChildren(...[openApp('Let’s Encrypt', 'core_letsencrypt'), steps(
         ['In Home Assistant unter ', el('b', '', 'Einstellungen → Apps'), ' die App ', el('b', '', 'Let’s Encrypt'), ' installieren.'],
         ['Dort unter ', el('b', '', 'Konfiguration → Netzwerk'), ' den Port 80 leeren und speichern. Er wird für diesen Weg nicht gebraucht und kann schon belegt sein.'],
         cf ? ['Bei Cloudflare ein ', link('API-Token anlegen', 'https://dash.cloudflare.com/profile/api-tokens'), ': Vorlage „Zonen-DNS bearbeiten“ (Edit zone DNS). Dort die Richtlinie auf deine Domain beschränken und das Token gleich kopieren, es wird nur einmal angezeigt.'] : more ? ['In der Anleitung der App nachsehen, ob dein Anbieter unter „Supported DNS providers“ steht, und dort die nötigen Zugangsdaten nachlesen.'] : ['Beim Anbieter den API-Zugang anlegen. Welche Angaben nötig sind, steht in der Anleitung der App unter dem Namen des Anbieters.'],
-        ['In der Konfiguration der App oben rechts ', el('b', '', '⋮ → Als YAML bearbeiten'), ' wählen, das hier einfügen und E-Mail und Zugangsdaten ersetzen:']), copyBox(yaml), steps('App starten. Im Protokoll steht nach ein bis zwei Minuten, dass das Zertifikat angelegt wurde. Danach beendet sie sich selbst, das ist richtig.', ['Damit es sich erneuert: eine Automation anlegen, die ', el('b', '', 'Let’s Encrypt'), ' einmal pro Woche neu startet (Aktion „App neu starten“).']),
-        P('Token und Zugangsdaten gehören nur in die App Let’s Encrypt, nicht hierher.', 'mu'), more && chip('Mein Anbieter ist nicht dabei', () => { noDns = true; go(1); })].filter(Boolean));
+        ['In der Konfiguration von ', el('b', '', 'Let’s Encrypt'), ' (nicht von JDownloader) oben rechts ', el('b', '', '⋮ → Als YAML bearbeiten'), ' wählen, den vorhandenen Text durch diesen ersetzen und deine E-Mail und die Zugangsdaten eintragen:']), copyBox(yaml), steps('App starten. Im Protokoll steht nach ein bis zwei Minuten, dass das Zertifikat angelegt wurde. Danach beendet sie sich selbst, das ist richtig.', ['Damit es sich erneuert: eine Automation anlegen, die ', el('b', '', 'Let’s Encrypt'), ' einmal pro Woche neu startet (Aktion „App neu starten“).']),
+        P('Token und Zugangsdaten gehören nur in die App Let’s Encrypt. Zeige sie niemandem, auch nicht auf Bildschirmfotos.', 'mu'), more && chip('Mein Anbieter ist nicht dabei', () => { noDns = true; go(1); })].filter(Boolean));
       box.querySelectorAll('ol')[1].start = 5;
     };
     list.input.onchange = show; show();
@@ -68,7 +70,7 @@ function wayOpen(w) {
     const file = chip(w.datei === 'eigen' ? 'Datei erneuern' : 'Datei anlegen', async () => { try { toast((await post({ aktion: 'datei' })).meldung); w.datei = 'eigen'; paint(); } catch (e) { toast(e.message, true); } }); paint();
     const yaml = 'domain: ' + w.ha + '\nhsts: ""\ncertfile: fullchain.pem\nkeyfile: privkey.pem\ncloudflare: false\nuse_ssl_backend: false\nclient_max_body_size_megabytes: 0\ncustomize:\n  active: true\n  default: nginx_proxy_default*.conf\n  servers: nginx_proxy/*.conf\nreal_ip_from: []\n';
     return { title: 'Verteiler einrichten', body: [P('Der Verteiler nimmt die Adressen im Heimnetz an und gibt sie an die richtige App weiter.'), w.jd && P('Zuerst die Datei anlegen, die dem Verteiler JDownloader bekannt macht:'), w.jd && state, w.jd && el('div', 'chips', file, ...(w.datei === 'eigen' ? [chip('Datei entfernen', async () => { try { toast((await post({ aktion: 'datei_weg' })).meldung); w.datei = ''; go(at); } catch (e) { toast(e.message, true); } })] : [])),
-      steps(['In Home Assistant die App ', el('b', '', 'NGINX Home Assistant SSL proxy'), ' installieren.'], ['Unter ', el('b', '', 'Konfiguration → ⋮ → Als YAML bearbeiten'), ' einfügen:']), copyBox(yaml), P('Home Assistant muss dem Verteiler vertrauen. Fehlt das, meldet die Prüfung im nächsten Schritt es. Wer schon über einen Tunnel zugreift, hat den Eintrag meist. Sonst in der configuration.yaml ergänzen (einen vorhandenen Abschnitt http erweitern, nicht doppelt anlegen) und Home Assistant neu starten:'),
+      openApp('NGINX SSL proxy', 'core_nginx_proxy'), steps(['In Home Assistant die App ', el('b', '', 'NGINX Home Assistant SSL proxy'), ' installieren.'], ['Dort unter ', el('b', '', 'Konfiguration → ⋮ → Als YAML bearbeiten'), ' einfügen:']), copyBox(yaml), P('Home Assistant muss dem Verteiler vertrauen. Fehlt das, meldet die Prüfung im nächsten Schritt es. Wer schon über einen Tunnel zugreift, hat den Eintrag meist. Sonst in der configuration.yaml ergänzen (einen vorhandenen Abschnitt http erweitern, nicht doppelt anlegen) und Home Assistant neu starten:'),
       copyBox('http:\n  use_x_forwarded_for: true\n  trusted_proxies:\n    - 172.30.33.0/24\n'), P('Danach die App starten. Der erste Start dauert einige Minuten.')], next: () => {}, text: 'Verteiler läuft' };
   };
 
