@@ -1,5 +1,9 @@
 # Änderungen
 
+## 26.09.1-39
+
+- Die Seite lässt sich in RAIDPool Start einbetten, ohne eigenen Hintergrund und im selben Design. Dafür in den App-Optionen unter `start_url` die Adresse der Startseite eintragen. Alle anderen Webseiten bleiben gesperrt.
+
 ## 26.09.1-38
 
 - Assistent „Zuhause direkt“: Neben Home Assistant und JDownloader lassen sich weitere Adressen eintragen, z. B. für Plex oder eine Fotoverwaltung. Zertifikat, Verteiler, Prüfung und Router-Anleitung berücksichtigen sie.

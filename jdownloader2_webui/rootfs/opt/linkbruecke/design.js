@@ -136,9 +136,12 @@ const dark = matchMedia('(prefers-color-scheme: dark)');
 const remember = (k, v) => { try { if (v === undefined) return localStorage.getItem(k) || ''; localStorage.setItem(k, v); } catch { return ''; } };
 const theme = () => { const t = OLD_THEMES[remember('theme')] || remember('theme'); return THEMES.some((x) => x[0] === t) ? t : 'dashboard'; };
 const shared = () => { try { const c = JSON.parse(remember('dashboard')); return HA_DESIGN.LIST.includes(c?.style) ? c : null; } catch { return null; } };
+// Eingebettet in RAIDPool Start: Design kommt von dort, der Hintergrund bleibt durchsichtig
+const frame = (() => { if (window.top === window) return null; try { const q = new URLSearchParams(location.search); if (q.has('rahmenlos')) sessionStorage.setItem('rahmenlos', JSON.stringify({ style: q.get('design'), alpha: Math.max(4, Math.min(95, +q.get('alpha') || 40)) / 100 })); return JSON.parse(sessionStorage.getItem('rahmenlos')); } catch { return null; } })();
+if (frame) document.documentElement.dataset.rahmenlos = '';
 let bend;
 const applyTheme = () => {
-  const H = document.documentElement, t = theme(), c = t === 'dashboard' ? shared() : null, s = c ? c.style : t === 'auto' || t === 'dashboard' ? (dark.matches ? 'dark' : 'light') : t, nine = HA_DESIGN.LIST.includes(s);
+  const H = document.documentElement, t = theme(), c = frame && HA_DESIGN.LIST.includes(frame.style) ? frame : t === 'dashboard' ? shared() : null, s = c ? c.style : t === 'auto' || t === 'dashboard' ? (dark.matches ? 'dark' : 'light') : t, nine = HA_DESIGN.LIST.includes(s);
   H.dataset.theme = s; if (nine) H.dataset.nine = s; else delete H.dataset.nine;
   for (const [k, v] of [['--al', c && HA_DESIGN.norm(c).alpha], ['--bl', c?.blur != null && c.blur + 'px']]) v ? H.style.setProperty(k, v) : H.style.removeProperty(k);
   if (s === 'liquid' && !bend) { const go = () => { bend = HA_DESIGN.lens(document.body, '.card,.pill:not(dialog *)', () => H.dataset.nine === 'liquid'); }; bend = () => {}; document.body ? go() : addEventListener('DOMContentLoaded', go); } else bend?.();

@@ -140,7 +140,11 @@ class Handler(BaseHTTPRequestHandler):
         self.send_header("Content-Type", ctype)
         self.send_header("Content-Length", str(len(data)))
         self.send_header("X-Content-Type-Options", "nosniff")
-        self.send_header("X-Frame-Options", "DENY")
+        start = anmeldung.start_url() if ctype.startswith("text/html") else ""
+        if start and re.fullmatch(r"https?://[\w.:-]+", start):
+            self.send_header("Content-Security-Policy", f"frame-ancestors 'self' {start}")
+        else:
+            self.send_header("X-Frame-Options", "DENY")
         self.send_header("Referrer-Policy", "no-referrer")
         self.send_header("Cache-Control", "no-store")
         for k, v in (extra or {}).items():
@@ -204,6 +208,16 @@ class Handler(BaseHTTPRequestHandler):
     def ask_login(self, wanted):
         target, state = self.server.login.start(self.base(), wanted)
         self.redirect(target, (anmeldung.STATE, state, 600))
+
+    def frame_login(self):
+        """In der Startseite eingebettet laesst sich Home Assistant nicht oeffnen. Die Anmeldung laeuft in einem eigenen Tab."""
+        page = ('<!doctype html><html lang="de" data-rahmenlos><meta charset="utf-8"><meta name="viewport" content="width=device-width">'
+                '<title>JDownloader</title><link rel="stylesheet" href="/design.css"><script src="/design.js"></script>'
+                '<body style="display:grid;place-items:center;text-align:center"><div><h1>JDownloader</h1>'
+                '<p class="mu" style="margin:10px 0 22px">Melde dich einmal mit deinem Home-Assistant-Konto an.</p>'
+                '<a class="cta" href="/" target="_blank" rel="opener">Anmelden</a></div>'
+                "<script>addEventListener('focus',()=>location.reload());document.addEventListener('visibilitychange',()=>{if(!document.hidden)location.reload()})</script></body></html>")
+        self.send(200, page, "text/html; charset=utf-8")
 
     def notice(self, status, text):
         page = ('<!doctype html><html lang="de"><meta charset="utf-8"><meta name="viewport" content="width=device-width">'
@@ -283,6 +297,8 @@ class Handler(BaseHTTPRequestHandler):
                 answer.update(name=me.name, admin=me.admin, id=me.id, ordner=me.base(), oberflaeche=me.surface)
             return self.send(200, answer)
         if path in ("/", "/waechter", "/listen", "/verwaltung") and anmeldung.ha_url() and not self.signed_in():
+            if self.headers.get("Sec-Fetch-Dest") == "iframe" and anmeldung.start_url():
+                return self.frame_login()
             return self.ask_login(path)
         if path == "/waechter" and anmeldung.ha_url() and not self.signed_in().admin:
             return self.notice(403, "Den Link-Wächter können nur Administratoren öffnen.")

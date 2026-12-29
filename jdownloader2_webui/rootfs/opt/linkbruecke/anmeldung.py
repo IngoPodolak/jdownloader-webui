@@ -33,7 +33,16 @@ def _option(name, default):
 
 def ha_url():
     """Adresse von Home Assistant fuer den Browser, leer = Anmeldung aus."""
-    raw = str(_option("ha_url", "") or "").strip()
+    return _origin("ha_url")
+
+
+def start_url():
+    """Startseite, die diese Seiten einbetten darf, leer = niemand."""
+    return _origin("start_url")
+
+
+def _origin(name):
+    raw = str(_option(name, "") or "").strip()
     try:
         u = urlsplit(raw)
         return f"{u.scheme}://{u.netloc}" if u.scheme in ("http", "https") and u.hostname else ""
