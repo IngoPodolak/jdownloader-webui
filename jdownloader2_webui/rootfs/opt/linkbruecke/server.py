@@ -11,7 +11,7 @@ import hashlib, hmac, html, io, ipaddress, json, os, re, socket, sys, threading,
 import http.client
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
-from urllib.parse import parse_qs, urlsplit
+from urllib.parse import parse_qs, urlencode, urlsplit
 
 import ablage
 import anmeldung
@@ -220,6 +220,22 @@ class Handler(BaseHTTPRequestHandler):
         target, state = self.server.login.start(self.base(), wanted)
         self.redirect(target, (anmeldung.STATE, state, 600))
 
+    def start_card(self):
+        """Nur von App zu App: ueber Proxy oder Tunnel bleibt dieser Weg zu."""
+        self.close_connection = True
+        sender, access = self.client_address[0], (self.headers.get("Authorization") or "").removeprefix("Bearer ").strip()
+        if self.external() or not anmeldung.start_url() or not anmeldung.ha_url() or not re.fullmatch(r"[\w-]+\.[\w-]+\.[\w-]+", access):
+            return self.send(404, {"ok": False, "meldung": "Nicht gefunden."})
+        if self.server.limit.blocked(sender):
+            return self.send(429, {"ok": False, "meldung": "Zu viele Versuche."})
+        try:
+            card, user = self.server.login.by_start(access)
+        except anmeldung.LoginError as e:
+            self.server.limit.add(sender)
+            return self.send(403, {"ok": False, "meldung": str(e)})
+        self.server.users.signed_in(user["id"], user["name"], user["admin"])
+        return self.send(200, {"ok": True, "karte": card})
+
     def frame_login(self):
         """In der Startseite eingebettet laesst sich Home Assistant nicht oeffnen. Die Anmeldung laeuft in einem eigenen Tab."""
         page = ('<!doctype html><html lang="de" data-rahmenlos><meta charset="utf-8"><meta name="viewport" content="width=device-width">'
@@ -299,6 +315,13 @@ class Handler(BaseHTTPRequestHandler):
             if page == "/jd/" and not (me and me.surface) or page == "/waechter" and not user["admin"]:
                 page = "/"
             return self.redirect(page, (anmeldung.COOKIE, session, anmeldung.DAYS * 86400), (anmeldung.STATE, "", 0))
+        if path == "/von-start":   # RAIDPool Start hat seinen Benutzer schon angemeldet
+            q = parse_qs(urlsplit(self.path).query)
+            own = self.headers.get("Sec-Fetch-Site") in ("same-site", "same-origin")
+            card = q.pop("karte", [""])[0]
+            session = self.server.login.use_card(card) if own and anmeldung.start_url() else None
+            to = "/?" + urlencode({k: v[0] for k, v in q.items()})
+            return self.redirect(to, *([(anmeldung.COOKIE, session, anmeldung.DAYS * 86400)] if session else []))
         if path == "/abmelden":
             return self._logout()
         if path == "/api/ich":
@@ -377,6 +400,8 @@ class Handler(BaseHTTPRequestHandler):
             return self.native("POST")
         if path.startswith("/jd/"):
             return self.surface()
+        if path == "/api/startkarte":
+            return self.start_card()
         if path not in ("/api/add", "/api/cnl", "/api/waechter", "/api/uebersicht", "/api/liste", "/api/ordner", "/api/captcha", "/api/verwaltung", "/api/traffic", "/api/heimweg"):
             self.close_connection = True
             return self.send(404, {"ok": False, "meldung": "Nicht gefunden."})

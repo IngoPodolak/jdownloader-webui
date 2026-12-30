@@ -3,7 +3,7 @@
 Es wird kein Passwort gesehen oder gespeichert: Home Assistant fragt es selbst ab und schickt
 nur einen Einmal-Code zurueck. Danach gilt ein signiertes Cookie fuer DAYS Tage.
 """
-import base64, hashlib, hmac, http.client, json, os, re, secrets, select, socket, ssl, time
+import base64, hashlib, hmac, http.client, json, os, re, secrets, select, socket, ssl, time, threading
 from http.cookies import CookieError, SimpleCookie
 from pathlib import Path
 from urllib.parse import urlencode, urlsplit
@@ -71,6 +71,7 @@ def _load_key():
 class Login:
     def __init__(self):
         self.key = _load_key()
+        self.lock, self.used = threading.Lock(), {}
 
     def _sign(self, kind, value):
         return hmac.new(self.key, f"{kind}:{value}".encode(), hashlib.sha256).hexdigest()
@@ -133,6 +134,33 @@ class Login:
         if not user["admin"] and only_admins():
             raise LoginError("Dieses Konto ist in Home Assistant kein Administrator.")
         return self.seal("sitzung", DAYS * 86400, user["id"]), PAGES[int(page)], user
+
+    def by_start(self, access):
+        """RAIDPool Start weist sich mit dem Zugang seines Benutzers aus. Home Assistant sagt, wem er gehoert. Dafuer gibt es eine Einmal-Karte."""
+        for origin in (INTERNAL, ha_url()):
+            try:
+                user = _current_user(origin, access)
+                break
+            except (OSError, http.client.HTTPException):
+                continue
+            except (ValueError, KeyError, TypeError, AttributeError):
+                raise LoginError("Home Assistant kennt diese Anmeldung nicht.")
+        else:
+            raise LoginError("Home Assistant ist nicht erreichbar.")
+        if not user["admin"] and only_admins():
+            raise LoginError("Dieses Konto ist in Home Assistant kein Administrator.")
+        return self.seal("startkarte", 60, user["id"]), user
+
+    def use_card(self, card):
+        """Einmal-Karte einloesen: Kennung des Benutzers und Sitzung, sonst None."""
+        uid = self.unseal("startkarte", card)
+        now = time.time()
+        with self.lock:
+            self.used = {k: t for k, t in self.used.items() if t > now - 120}
+            if not uid or card in self.used:
+                return None
+            self.used[card] = now
+        return self.seal("sitzung", DAYS * 86400, uid)
 
     @staticmethod
     def _token(base, code):

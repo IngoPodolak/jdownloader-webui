@@ -1,5 +1,9 @@
 # Änderungen
 
+## 26.09.1-41
+
+- In RAIDPool Start entfällt die eigene Anmeldung: Die Startseite meldet den Benutzer mit seinem Home-Assistant-Konto an. Das geht nur von App zu App, mit einer Karte, die einmal gilt.
+
 ## 26.09.1-40
 
 - Behoben: Hatte der Browser unter derselben Adresse früher direkt die klassische Oberfläche geöffnet, fing deren alter Hintergrunddienst die neuen Seiten ab. In RAIDPool Start blieb das Fenster dadurch leer. Die App entfernt ihn jetzt von selbst aus dem Browser.
