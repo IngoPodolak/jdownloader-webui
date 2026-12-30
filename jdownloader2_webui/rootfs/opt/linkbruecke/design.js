@@ -133,7 +133,7 @@ const THEMES = [['auto', 'Automatisch', 'hell am Tag, dunkel im Dunkelmodus'], [
   ['oled-red', 'OLED rot', 'schwarz mit roten Akzenten'], ['mush-dark', 'Mushroom dunkel', 'dunkel mit orangen Akzenten'], ['mush-light', 'Mushroom hell', 'hell mit orangen Akzenten']];
 const OLD_THEMES = { glas: 'frosted', oled: 'oled', spiegel: 'mirror', hell: 'light' };
 // Hintergrunddienst der klassischen Oberfläche von früher abmelden, er fängt sonst diese Seiten ab (siehe OLD_WORKER in server.py)
-navigator.serviceWorker?.getRegistrations().then((l) => l.forEach((r) => { if (new URL(r.scope).pathname === '/') r.unregister(); })).catch(() => {});
+if (location.protocol.startsWith('http')) navigator.serviceWorker?.getRegistrations().then((l) => l.forEach((r) => { if (new URL(r.scope).pathname === '/') r.unregister(); })).catch(() => {});
 const dark = matchMedia('(prefers-color-scheme: dark)');
 const remember = (k, v) => { try { if (v === undefined) return localStorage.getItem(k) || ''; localStorage.setItem(k, v); } catch { return ''; } };
 const theme = () => { const t = OLD_THEMES[remember('theme')] || remember('theme'); return THEMES.some((x) => x[0] === t) ? t : 'dashboard'; };
