@@ -1,5 +1,9 @@
 # Änderungen
 
+## 26.09.1-42
+
+- Entpacken: Neuer Schalter „Sample-Dateien und Internet-Links weglassen“ in der Verwaltung. Probevideos und Dateien wie `.url` oder `.lnk` werden dann gar nicht erst aus dem Archiv geholt. Eigene Regeln in JDownloader bleiben erhalten.
+
 ## 26.09.1-41
 
 - In RAIDPool Start entfällt die eigene Anmeldung: Die Startseite meldet den Benutzer mit seinem Home-Assistant-Konto an. Das geht nur von App zu App, mit einer Karte, die einmal gilt.

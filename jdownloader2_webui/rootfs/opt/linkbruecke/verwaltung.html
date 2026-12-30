@@ -27,10 +27,10 @@ function section(ico, name, sub, fill) {
 }
 
 async function unpack(load) {
-  const s = await read('entpacken'), auto = check('Nach dem Laden automatisch entpacken', s.auto), del = check('Archive nach dem Entpacken löschen', s.loeschen), links = check('Einträge danach aus der Downloadliste entfernen', s.links), deep = check('Archive in Archiven mit entpacken', s.tief), own = check('In einen eigenen Ordner entpacken', s.eigener), dir = field('Ordner', 'text', s.ordner, { placeholder: '/media/…', spellcheck: false });
+  const s = await read('entpacken'), auto = check('Nach dem Laden automatisch entpacken', s.auto), del = check('Archive nach dem Entpacken löschen', s.loeschen), links = check('Einträge danach aus der Downloadliste entfernen', s.links), deep = check('Archive in Archiven mit entpacken', s.tief), skip = check('Sample-Dateien und Internet-Links weglassen', s.beifang), own = check('In einen eigenen Ordner entpacken', s.eigener), dir = field('Ordner', 'text', s.ordner, { placeholder: '/media/…', spellcheck: false });
   const look = chip('Durchsuchen', () => browse(dir.input.value, (p) => dir.input.value = p)), show = () => dir.hidden = look.hidden = !own.input.checked; show(); own.input.onchange = show;
   return [...s.schlange.map((a) => line('box', a.laeuft ? 'ac' : '', a.name, a.laeuft ? 'wird entpackt' : 'wartet', small('x', 'Abbrechen', () => send({ teil: 'entpacken', aktion: 'abbrechen', auftrag: a.auftrag }, load)))),
-    auto, del, links, deep, own, dir, look, cta('Speichern', () => send({ teil: 'entpacken', aktion: 'speichern', auto: auto.input.checked, loeschen: del.input.checked, links: links.input.checked, tief: deep.input.checked, eigener: own.input.checked, ordner: dir.input.value }, load))];
+    auto, del, links, deep, skip, own, dir, look, cta('Speichern', () => send({ teil: 'entpacken', aktion: 'speichern', auto: auto.input.checked, loeschen: del.input.checked, links: links.input.checked, tief: deep.input.checked, beifang: skip.input.checked, eigener: own.input.checked, ordner: dir.input.value }, load))];
 }
 async function pass(load) {
   const t = el('textarea'); t.placeholder = 'ein Passwort pro Zeile'; t.style.minHeight = '84px'; t.setAttribute('aria-label', 'Neue Passwörter');

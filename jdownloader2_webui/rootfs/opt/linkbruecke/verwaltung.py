@@ -14,6 +14,11 @@ GRABBER = ("org.jdownloader.gui.views.linkgrabber.addlinksdialog.LinkgrabberSett
 EXTRACT = "org.jdownloader.extensions.extraction.ExtractionConfig"
 EXTRACT_STORE = "cfg/org.jdownloader.extensions.extraction.ExtractionExtension"
 _store = {}
+# Regeln fuer JDownloaders eigene Liste "nicht entpacken". Verglichen wird immer der ganze Pfad im Archiv mit "/" davor.
+VIDEO = "mkv|mp4|m4v|avi|wmv|mov|mpe?g|ts|m2ts|vob|webm"
+SKIP = [rf"(?i).*/sample(?:/|/.*\.(?:{VIDEO}|jpe?g|png|nfo|sfv))?",   # Ordner "Sample"
+        rf"(?i).*/(?:sample|sample-[^/]*|[^/]*[._-]sample)\.(?:{VIDEO})",  # einzelne Probedateien
+        r"(?i).*\.(?:url|website|webloc|lnk)"]                          # Internet-Links und Verknuepfungen
 
 
 def _extract():
@@ -70,6 +75,7 @@ def _extraction():
     delete = _get(w, "DeleteArchiveFilesAfterExtractionAction")
     return {"auto": bool(_get(GRABBER, "AutoExtractionEnabled")), "loeschen": delete not in (None, "NO_DELETE"),
             "links": bool(_get(w, "DeleteArchiveDownloadlinksAfterExtraction")), "tief": bool(_get(w, "DeepExtractionEnabled")),
+            "beifang": set(SKIP) <= set(_get(w, "BlacklistPatterns") or []),
             "eigener": bool(_get(w, "CustomExtractionPathEnabled")), "ordner": _get(w, "CustomExtractionPath") or "", "schlange": queue}
 
 
@@ -84,6 +90,11 @@ def _save_extraction(data):
         _set(w, "DeleteArchiveFilesAfterExtractionAction", "NULL" if data.get("loeschen") is True else "NO_DELETE")
     _set(w, "DeleteArchiveDownloadlinksAfterExtraction", data.get("links") is True)
     _set(w, "DeepExtractionEnabled", data.get("tief") is True)
+    if isinstance(data.get("beifang"), bool):   # eigene Regeln aus JDownloader bleiben stehen
+        now = _get(w, "BlacklistPatterns") or []
+        new = [r for r in now if r not in SKIP] + (SKIP if data["beifang"] else [])
+        if new != now:
+            _set(w, "BlacklistPatterns", new)
     if folder:
         _set(w, "CustomExtractionPath", folder)
     _set(w, "CustomExtractionPathEnabled", own)
