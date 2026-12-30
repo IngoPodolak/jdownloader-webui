@@ -1,5 +1,9 @@
 # Änderungen
 
+## 26.09.1-40
+
+- Behoben: Hatte der Browser unter derselben Adresse früher direkt die klassische Oberfläche geöffnet, fing deren alter Hintergrunddienst die neuen Seiten ab. In RAIDPool Start blieb das Fenster dadurch leer. Die App entfernt ihn jetzt von selbst aus dem Browser.
+
 ## 26.09.1-39
 
 - Die Seite lässt sich in RAIDPool Start einbetten, ohne eigenen Hintergrund und im selben Design. Dafür in den App-Optionen unter `start_url` die Adresse der Startseite eintragen. Alle anderen Webseiten bleiben gesperrt.

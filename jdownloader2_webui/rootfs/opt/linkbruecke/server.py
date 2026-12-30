@@ -41,6 +41,17 @@ NATIVE = {"/jdcheck.js", "/jdcheckjson", "/crossdomain.xml", "/flash", "/flash/"
           "/flash/add", "/flash/addcrypted", "/flash/addcrypted2"}
 
 
+# Lief unter dieser Adresse frueher direkt die klassische Oberflaeche, sitzt deren Hintergrunddienst noch im Browser und faengt
+# diese Seiten ab. Der Browser fragt hier nach einer neuen Fassung. Diese raeumt auf und meldet sich ab.
+OLD_WORKER = """self.addEventListener('install', () => self.skipWaiting());
+self.addEventListener('activate', (e) => e.waitUntil((async () => {
+  for (const k of await caches.keys()) if (k.startsWith('gui-shell')) await caches.delete(k);
+  await self.registration.unregister();
+  for (const c of await self.clients.matchAll({ type: 'window' })) c.navigate(c.url).catch(() => {});
+})()));
+"""
+
+
 def native_enabled():
     try:
         return bool(json.loads(OPTIONS.read_text()).get("click_n_load", True))
@@ -268,6 +279,8 @@ class Handler(BaseHTTPRequestHandler):
         path = urlsplit(self.path).path
         if path in NATIVE:
             return self.native("GET")
+        if path == "/service-worker.js":
+            return self.send(200, OLD_WORKER, "text/javascript; charset=utf-8")
         if path == "/jd":
             return self.redirect("/jd/")
         if path.startswith("/jd/"):
