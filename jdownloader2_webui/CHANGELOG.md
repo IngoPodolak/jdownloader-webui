@@ -1,5 +1,9 @@
 # Änderungen
 
+## 26.09.1-43
+
+- Behoben: Verlangte ein Anbieter ein reCAPTCHA oder hCaptcha, übersprang JDownloader den Download sofort („Übersprungen – Captcha-Eingabe erforderlich“), ohne jemanden zu fragen. Er wartet jetzt auf die Antwort aus der Erweiterung oder von der Webseite.
+
 ## 26.09.1-42
 
 - Entpacken: Neuer Schalter „Sample-Dateien und Internet-Links weglassen“ in der Verwaltung. Probevideos und Dateien wie `.url` oder `.lnk` werden dann gar nicht erst aus dem Archiv geholt. Eigene Regeln in JDownloader bleiben erhalten.

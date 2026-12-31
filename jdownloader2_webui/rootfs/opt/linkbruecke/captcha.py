@@ -6,6 +6,23 @@ from waechter import Unreachable, WatchError, call
 
 IMAGE = re.compile(r"^(?:data:)?(image/(?:png|gif|jpe?g|webp|bmp));base64,([A-Za-z0-9+/=\s]+)$")
 
+BROWSER = "org.jdownloader.captcha.v2.solver.browser.BrowserCaptchaSolverConfig"
+_ready = []
+
+
+def wait_for_people():
+    """reCAPTCHA und hCaptcha will JDownloader in einem Browser auf demselben Rechner zeigen. Hier gibt es keinen, dann
+    ueberspringt er den Download sofort und niemand wird gefragt. Mit einem Platzhalter als Browser wartet er auf die Antwort."""
+    if _ready:
+        return
+    if not call("/config/get", BROWSER, None, "BrowserCommandline") and not call(
+            "/config/get", "org.jdownloader.settings.GeneralSettings", None, "BrowserCommandLine"):
+        call("/config/set", BROWSER, None, "BrowserLoopUserConfirmed", True)
+        if call("/config/set", BROWSER, None, "BrowserCommandline", ["/bin/true", "%s"]) is False:
+            return
+        print("Link-Bruecke: JDownloader wartet bei Captchas jetzt auf eine Antwort.", flush=True)
+    _ready.append(True)
+
 
 def kind(name):
     n = (name or "").lower()
