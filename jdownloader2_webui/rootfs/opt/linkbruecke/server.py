@@ -221,10 +221,12 @@ class Handler(BaseHTTPRequestHandler):
         self.redirect(target, (anmeldung.STATE, state, 600))
 
     def start_card(self):
-        """Nur von App zu App: ueber Proxy oder Tunnel bleibt dieser Weg zu."""
+        """Fuer RAIDPool Start und RAIDPool OS: Wer einen gueltigen Zugang zu Home Assistant vorzeigt, bekommt eine Einmal-Karte fuer genau diesen Benutzer.
+        Ob der Zugang gilt, entscheidet Home Assistant. Fehlversuche werden wie beim Kopplungscode gebremst."""
         self.close_connection = True
-        sender, access = self.client_address[0], (self.headers.get("Authorization") or "").removeprefix("Bearer ").strip()
-        if self.external() or not anmeldung.start_url() or not anmeldung.ha_url() or not re.fullmatch(r"[\w-]+\.[\w-]+\.[\w-]+", access):
+        sender = self.headers.get("Cf-Connecting-Ip") or self.headers.get("X-Real-Ip") or self.client_address[0]
+        access = (self.headers.get("Authorization") or "").removeprefix("Bearer ").strip()
+        if not anmeldung.start_url() or not anmeldung.ha_url() or not re.fullmatch(r"[\w-]+\.[\w-]+\.[\w-]+", access):
             return self.send(404, {"ok": False, "meldung": "Nicht gefunden."})
         if self.server.limit.blocked(sender):
             return self.send(429, {"ok": False, "meldung": "Zu viele Versuche."})

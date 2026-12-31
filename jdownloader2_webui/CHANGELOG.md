@@ -1,5 +1,9 @@
 # Änderungen
 
+## 26.09.1-46
+
+- RAIDPool OS: Der JDownloader erscheint auf dem Laptop direkt im Fenster „Downloads“, ohne eigenes Browserfenster und ohne zweite Anmeldung. Angemeldet wird mit dem Zugang von Home Assistant, den Home Assistant bei jedem Mal selbst prüft. Voraussetzung ist wie bisher eine eingetragene `start_url`.
+
 ## 26.09.1-45
 
 - Captchas und Rückfragen haben jetzt einen festen Platz oben auf der Startseite und in den Listen, mit Anbieter, Restzeit und Knopf zum Lösen. Sie erscheinen dort zusätzlich zum Fenster der Erweiterung und ohne sie.
