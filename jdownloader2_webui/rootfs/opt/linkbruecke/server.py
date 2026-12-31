@@ -367,7 +367,7 @@ class Handler(BaseHTTPRequestHandler):
             "/api/varianten": lambda me: listen.variants(q.get("datei", ""), owners, me, everything),
             "/api/ordner": lambda me: ordner.browse(me, q.get("pfad", "")) if q.get("blaettern") == "1" else ordner.children(me, q["pfad"]) if q.get("pfad") else ordner.listing(me),
             "/api/captcha": lambda me: captcha.detail(q["id"], owners, me) if q.get("id") else captcha.listing(owners, me, everything),
-            "/api/uebersicht": lambda me: self.server.overview.data(owners, me, everything),
+            "/api/uebersicht": lambda me: {"ok": True, "davor": self.server.overview.queue(owners, me)} if q.get("nur") == "davor" else self.server.overview.data(owners, me, everything),
             "/api/traffic": lambda me: self.server.traffic.data(me),
             "/api/design": lambda me: hintergrund.design(),
             "/api/verwaltung": lambda me: verwaltung.read(q.get("teil"), self.server, me),

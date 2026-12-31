@@ -3,6 +3,7 @@
 <div class="wrap"><header><div><h1>JDownloader</h1><span class="mu" id="sub">Verbinde …</span></div>
 <span class="seg" id="view" hidden></span><a class="ic" href="/verwaltung" aria-label="Verwaltung"><svg><use href="#i-cog"/></svg></a><a class="ic" id="out" href="/abmelden" aria-label="Abmelden" hidden><svg><use href="#i-out"/></svg></a></header>
 <div class="cols"><div class="col">
+<div id="queue" hidden></div>
 <section class="card"><div class="speed"><div><div class="big"><b id="sp">0,0</b><span id="un">MB/s</span></div><p class="mu" id="info" style="margin-top:8px">&nbsp;</p></div><div id="clock" style="flex:none"><span></span><small></small></div><button class="ic wa" id="run" aria-label="Downloads starten oder anhalten" hidden></button></div><svg class="graph" viewBox="0 0 595 150" preserveAspectRatio="none" role="img" aria-label="Tempo der letzten 10 Minuten"><defs><linearGradient id="g" x1="0" y1="0" x2="0" y2="1"><stop stop-color="var(--ac)" stop-opacity=".42"/><stop offset="1" stop-color="var(--ac)" stop-opacity="0"/></linearGradient></defs><path id="ga" fill="url(#g)"/><path id="gl" fill="none" stroke="var(--ac)" stroke-width="2.5" vector-effect="non-scaling-stroke"/></svg></section>
 <div class="sep" id="dls">Downloads<a href="/listen#downloads" class="mu" style="order:2;font-weight:500">alle anzeigen</a></div><div class="grid" id="list" style="grid-template-columns:1fr"></div></div>
 <div class="col"><div class="pill" id="disk" hidden><span class="ic"><svg><use href="#i-disk"/></svg></span><span class="t"><b id="free"></b><small id="dir"></small></span></div>
@@ -70,7 +71,7 @@ async function load() {
     $('info').textContent = [s.aktiv + ' aktiv', s.wartend + ' wartend', s.rest && 'noch ' + span(s.rest)].filter(Boolean).join(' · ');
     $('run').hidden = !me.admin; if ($('run').dataset.on !== String(running)) { $('run').dataset.on = running; $('run').className = running ? 'ic wa' : 'ic ok'; $('run').replaceChildren(icon(running ? 'pause' : 'play')); }
     if (s.frei !== null) { $('disk').hidden = false; $('free').textContent = size(s.frei) + ' frei'; $('dir').textContent = $('disk').title = s.ordner; }
-    draw(s.verlauf);
+    showQueue($('queue'), s.davor); draw(s.verlauf);
     for (const id of rows.keys()) if (!s.pakete.some((p) => p.id === id)) rows.delete(id);
     const items = s.pakete.map(row);
     if (!items.length) items.push(el('div', 'pill', el('span', 'ic', icon('check')), el('span', 't', el('b', '', 'Keine Downloads'), el('small', '', 'Die Liste ist leer.'))));

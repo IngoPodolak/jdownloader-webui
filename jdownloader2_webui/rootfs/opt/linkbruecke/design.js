@@ -137,6 +137,18 @@ if (location.protocol.startsWith('http')) navigator.serviceWorker?.getRegistrati
 const dark = matchMedia('(prefers-color-scheme: dark)');
 const remember = (k, v) => { try { if (v === undefined) return localStorage.getItem(k) || ''; localStorage.setItem(k, v); } catch { return ''; } };
 const theme = () => { const t = OLD_THEMES[remember('theme')] || remember('theme'); return THEMES.some((x) => x[0] === t) ? t : 'dashboard'; };
+// Rotes Feld, solange vor den eigenen Downloads noch welche von anderen dran sind (davor: siehe schlange.py)
+const queueText = (d) => {
+  const n = d.downloads, h = d.warten === null ? '' : d.warten < 90 ? 'etwa 1 Min.' : d.warten < 3570 ? 'etwa ' + Math.round(d.warten / 60) + ' Min.' : 'etwa ' + Math.floor(Math.round(d.warten / 60) / 60) + ':' + String(Math.round(d.warten / 60) % 60).padStart(2, '0') + ' Std.';
+  const who = d.von.length > 1 ? d.von.slice(0, -1).join(', ') + ' und ' + d.von.at(-1) : d.von[0] || 'anderen';
+  return [(n === 1 ? 'Es ist noch 1 Download' : `Es sind noch ${n} Downloads`) + ` von ${who} vor dir in der Warteschlange` + (d.dateien > n ? ` (${d.dateien} Dateien).` : '.'), h ? 'Wartezeit ' + h : d.laeuft ? 'Die Wartezeit wird noch berechnet.' : 'Die Downloads sind gerade angehalten.'];
+};
+const showQueue = (box, d) => {
+  box.hidden = !d; if (!d) return;
+  const [text, time] = queueText(d); if (box.dataset.text === text + time) return;
+  box.dataset.text = text + time; box.className = 'queue'; box.setAttribute('role', 'status');
+  const b = document.createElement('b'), s = document.createElement('span'); s.textContent = text; b.textContent = time; box.replaceChildren(s, b);
+};
 const shared = () => { try { const c = JSON.parse(remember('dashboard')); return HA_DESIGN.LIST.includes(c?.style) ? c : null; } catch { return null; } };
 // Eingebettet in RAIDPool Start: Design kommt von dort, der Hintergrund bleibt durchsichtig
 const frame = (() => { if (window.top === window) return null; try { const q = new URLSearchParams(location.search); if (q.has('rahmenlos')) sessionStorage.setItem('rahmenlos', JSON.stringify({ style: q.get('design'), alpha: Math.max(4, Math.min(95, +q.get('alpha') || 40)) / 100 })); return JSON.parse(sessionStorage.getItem('rahmenlos')); } catch { return null; } })();

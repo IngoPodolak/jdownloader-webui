@@ -2,6 +2,7 @@
 import collections, os, shutil, threading, time
 
 import listen
+import schlange
 import waechter
 from waechter import Unreachable, WatchError, call
 
@@ -83,7 +84,13 @@ class Overview:
                 "rest": round(left / own_speed) if own_speed and left else None,
                 "aktiv": sum(r["laeuft"] for r in rows),
                 "wartend": sum(r["an"] and not r["fertig"] and not r["laeuft"] for r in rows),
-                "fertig": sum(r["fertig"] for r in rows), "anzahl": len(rows), "pakete": rows[:SHOWN]}
+                "fertig": sum(r["fertig"] for r in rows), "davor": self.queue(owners, me, state), "anzahl": len(rows), "pakete": rows[:SHOWN]}
+
+    def queue(self, owners, me, state=None):
+        """Downloads anderer vor den eigenen. Tempo: Schnitt der letzten Minute, weil es zwischendurch schwankt."""
+        state = str(call("/downloadcontroller/getCurrentState") or "") if state is None else state
+        last = [v for v in list(self.history)[-12:] if v]
+        return schlange.ahead(owners, me, sum(last) / len(last) if last else 0, state == "RUNNING")
 
     def act(self, data, owners, me, everything):
         action = data.get("aktion")

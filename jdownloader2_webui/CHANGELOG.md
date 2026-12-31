@@ -1,5 +1,9 @@
 # Änderungen
 
+## 26.09.1-44
+
+- Neuer roter Hinweis: Warten die eigenen Downloads, weil vorher noch welche eines anderen Benutzers dran sind, steht das jetzt mit Anzahl, Name und geschätzter Wartezeit auf der Startseite, in den Listen und im Fenster der Erweiterung (1.7.1).
+
 ## 26.09.1-43
 
 - Behoben: Verlangte ein Anbieter ein reCAPTCHA oder hCaptcha, übersprang JDownloader den Download sofort („Übersprungen – Captcha-Eingabe erforderlich“), ohne jemanden zu fragen. Er wartet jetzt auf die Antwort aus der Erweiterung oder von der Webseite.
