@@ -1,6 +1,6 @@
 // Zeigt ein Captcha aus JDownloader zum Lösen an. Genutzt von der Webseite und von der Erweiterung.
 // send(antwort) und skip() liefern Promises, openWidget(captcha) öffnet reCAPTCHA/hCaptcha auf der Anbieterseite.
-function showCaptcha(box, c, { send, skip, openWidget, surface }) {
+function showCaptcha(box, c, { send, skip, openWidget, surface, widgetHint }) {
   const make = (tag, cls, text) => { const e = document.createElement(tag); if (cls) e.className = cls; if (text) e.textContent = text; return e; };
   const button = (text, cls, fn) => { const b = make('button', cls, text); b.type = 'button'; b.onclick = async () => { b.disabled = true; try { await fn(); } finally { b.disabled = false; } }; return b; };
   if (c.art === 'frage') return showQuestion();
@@ -24,7 +24,7 @@ function showCaptcha(box, c, { send, skip, openWidget, surface }) {
       if (c.art === 'mehrklick') parts.push(button('Senden', 'cta', () => send(points)), button('Zurücksetzen', 'cap-skip', () => { points.length = 0; frame.querySelectorAll('.cap-dot').forEach((d) => d.remove()); }));
     }
   } else if (c.widget && openWidget) {
-    parts.push(make('p', '', 'Dieses Captcha läuft nur auf der Seite des Anbieters. Es öffnet sich in einem eigenen Fenster.'), button('Captcha öffnen', 'cta', () => openWidget(c)));
+    parts.push(make('p', '', 'Dieses Captcha läuft nur auf der Seite des Anbieters. Es öffnet sich in einem eigenen Fenster.' + (widgetHint ? ' ' + widgetHint : '')), button('Captcha öffnen', 'cta', () => openWidget(c)));
   } else {
     parts.push(make('p', '', 'Diese Art lässt sich nur in der JDownloader-Oberfläche lösen.'));
   }
@@ -48,6 +48,7 @@ function showCaptcha(box, c, { send, skip, openWidget, surface }) {
       for (const w of c.vorschlaege) d.append(button(w, 'chip', async () => { inputs.text.value = w; inputs.text.focus(); }));
       f.append(d);
     }
+    if (c.seite) { const a = make('a', 'cta', 'Seite des Anbieters öffnen'); a.href = c.seite; a.target = '_blank'; a.rel = 'noopener noreferrer'; f.append(a); }
     const values = () => Object.fromEntries(Object.entries(inputs).map(([k, i]) => [k, i.type === 'checkbox' ? i.checked : i.value]));
     let go;
     for (const [id, text] of c.knoepfe) {

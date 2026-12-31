@@ -89,17 +89,30 @@ async function capShow(id) {
   try {
     const { captcha } = await api('/api/captcha?id=' + id); capNow = id; $('p-cap').querySelector('.pill b').textContent = captcha.titel || 'Captcha lösen';
     showCaptcha($('capbox'), captcha, {
-      send: (antwort, felder) => capAct(id, { aktion: 'loesen', antwort, felder }), skip: () => capAct(id, { aktion: 'ueberspringen' }), surface: $('ui').hidden ? '' : '/jd/',
-      openWidget: async () => { const t = Date.now(); window.postMessage({ __jdLinkBruecke: 3 }, location.origin); await new Promise((r) => setTimeout(r, 1500)); if (capAck < t) toast('Dafür wird die Browser-Erweiterung ab Version 1.2.0 gebraucht.', true); },
+      send: (antwort, felder) => capAct(id, { aktion: 'loesen', antwort, felder }), skip: () => capAct(id, { aktion: 'ueberspringen' }), surface: $('ui').hidden ? '' : '/jd/', widgetHint: 'Dafür muss in diesem Browser die Erweiterung installiert sein.',
+      openWidget: async () => { const t = Date.now(); window.postMessage({ __jdLinkBruecke: 3 }, location.origin); await new Promise((r) => setTimeout(r, 1500)); if (capAck < t) toast('Die Browser-Erweiterung antwortet nicht. Ist sie hier installiert und verbunden?', true); },
     });
     if (!$('p-cap').open) $('p-cap').showModal();
   } catch (e) { toast(e.message, true); }
 }
+// Startseite und Listen: fester Platz für wartende und verpasste Captchas (missed: Pakete, die deshalb übersprungen wurden)
+let missed = [];
+function capCard(box) {
+  const key = JSON.stringify([caps.map((c) => [c.id, c.rest > 0 ? span(c.rest / 1000) : '']), missed]), kids = [];
+  if (box.dataset.key === key) return;
+  const line = (title, text, name, fn, cls) => { const b = el('button', 'chip', name); b.onclick = fn; return el('div', 'notice ' + cls, el('span', '', el('b', '', title), el('small', '', text)), b); };
+  for (const c of caps) kids.push(line(c.titel || 'Captcha wartet', [c.hoster, c.rest > 0 ? 'noch ' + span(c.rest / 1000) : ''].filter(Boolean).join(' · '), c.art === 'frage' ? 'Ansehen' : 'Lösen', () => capShow(c.id), 'wa'));
+  if (missed.length && !caps.length) kids.push(line(missed.length === 1 ? '1 Download wurde wegen eines Captchas übersprungen' : missed.length + ' Downloads wurden wegen Captchas übersprungen', 'Beim nächsten Versuch erscheint es hier. Kann JDownloader es nicht anzeigen, kommt eine Meldung.', 'Noch einmal versuchen', async (e) => { e.target.disabled = true; try { await api('/api/liste', { art: 'downloads', aktion: 'starten', pakete: missed }); toast('Neuer Versuch. Das Captcha kommt gleich.'); missed = []; } catch (x) { toast(x.message, true); } capCard(box); }, 'ca'));
+  box.dataset.key = key; box.hidden = !kids.length; box.replaceChildren(...kids);
+}
+const capMissed = (list) => { missed = list || []; if ($('capcard')) capCard($('capcard')); };
 async function capPoll() {
+  const card = $('capcard');
   if (document.hidden || capStop || !remember('code')) return;
   try { caps = (await api('/api/captcha')).captchas.filter((c) => !capDone.has(c.id)); } catch (e) { if (e.status === 401 || e.status === 429) capStop = true; return; }
   if (capNow && !caps.some((c) => c.id === capNow)) { capNow = null; $('p-cap').close(); }
-  $('capbtn').hidden = !caps.length; $('capbtn').textContent = caps.length > 1 ? caps.length + ' Fragen warten' : caps[0]?.titel || 'Captcha wartet';
+  if (card) capCard(card);
+  $('capbtn').hidden = !caps.length || !!card; $('capbtn').textContent = caps.length > 1 ? caps.length + ' Fragen warten' : caps[0]?.titel || 'Captcha wartet';
   const fresh = caps.find((c) => !capSeen.has(c.id));
   if (fresh && !document.querySelector('dialog[open]')) capShow(fresh.id);
 }

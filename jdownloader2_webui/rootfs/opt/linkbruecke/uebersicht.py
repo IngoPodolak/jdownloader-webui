@@ -83,6 +83,7 @@ class Overview:
         return {"ok": True, "admin": me.admin, "name": me.name, "zustand": state, "tempo": speed, "verlauf": list(self.history), "frei": free, "ordner": folder,
                 "rest": round(left / own_speed) if own_speed and left else None,
                 "aktiv": sum(r["laeuft"] for r in rows),
+                "captcha": [r["id"] for r in rows if r["an"] and not r["fertig"] and not r["laeuft"] and "captcha" in r["status"].lower()],
                 "wartend": sum(r["an"] and not r["fertig"] and not r["laeuft"] for r in rows),
                 "fertig": sum(r["fertig"] for r in rows), "davor": self.queue(owners, me, state), "anzahl": len(rows), "pakete": rows[:SHOWN]}
 
@@ -91,6 +92,10 @@ class Overview:
         state = str(call("/downloadcontroller/getCurrentState") or "") if state is None else state
         last = [v for v in list(self.history)[-12:] if v]
         return schlange.ahead(owners, me, sum(last) / len(last) if last else 0, state == "RUNNING")
+
+    def notices(self, owners, me, everything):
+        full = self.data(owners, me, everything)
+        return {k: full[k] for k in ("ok", "davor", "captcha")}
 
     def act(self, data, owners, me, everything):
         action = data.get("aktion")

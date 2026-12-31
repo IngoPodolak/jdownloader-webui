@@ -1,7 +1,7 @@
 {
   "manifest_version": 3,
   "name": "JDownloader Link-Brücke",
-  "version": "1.7.1",
+  "version": "1.7.2",
   "description": "Sendet Links per Rechtsklick und Click'n'Load direkt an JDownloader in Home Assistant, zuhause und unterwegs.",
   "minimum_chrome_version": "119",
   "permissions": ["contextMenus", "storage", "scripting", "activeTab", "notifications", "alarms"],

@@ -2,7 +2,7 @@
 <title>JDownloader – Listen</title><link rel="stylesheet" href="/design.css"><script src="/design.js"></script><body>
 <div class="wrap" style="max-width:1120px"><header><div><h1 id="title"></h1><span class="mu" id="sub">Verbinde …</span></div>
 <span class="seg" id="view" hidden></span><button class="ic" data-pop="p-add" aria-label="Links einfügen"><svg><use href="#i-plus"/></svg></button><a class="ic" href="/verwaltung" aria-label="Verwaltung"><svg><use href="#i-cog"/></svg></a></header>
-<div class="col"><div id="queue" hidden></div><div class="pill search"><span class="ic"><svg><use href="#i-find"/></svg></span><input type="text" id="q" placeholder="Pakete suchen" aria-label="Pakete suchen"></div>
+<div class="col"><div id="capcard" class="col" hidden></div><div id="queue" hidden></div><div class="pill search"><span class="ic"><svg><use href="#i-find"/></svg></span><input type="text" id="q" placeholder="Pakete suchen" aria-label="Pakete suchen"></div>
 <div class="tabs" id="tabs"></div><div class="grid" id="list"></div></div></div>
 <div id="bar" hidden><b id="cnt"></b></div>
 <dialog id="p-add" data-t="Links einfügen" data-i="plus"><textarea id="links" aria-label="Links" placeholder="https://… (eine Adresse pro Zeile)"></textarea><div class="row2"><label class="f"><span>Paketname (optional)</span><input type="text" id="l-name" maxlength="200"></label><label class="f"><span>Passwort (optional)</span><input type="text" id="l-pass" autocomplete="off"></label></div><button class="cta" id="send">Senden</button></dialog>
@@ -256,6 +256,6 @@ $('q').oninput = draw;
 $('send').onclick = async () => { try { toast((await api('/api/add', { urls: $('links').value, package: $('l-name').value, passwords: $('l-pass').value })).meldung); $('links').value = $('l-name').value = $('l-pass').value = ''; $('p-add').close(); location.hash = 'sammler'; } catch (e) { fail(e); } };
 addEventListener('hashchange', show);
 // Hinweis auf Downloads anderer; nach dem Starten gleich, sonst alle paar Sekunden
-const loadQueue = async () => { if (stop || document.hidden || !remember('code')) return; try { showQueue($('queue'), (await api('/api/uebersicht?nur=davor')).davor); } catch { /* beim nächsten Mal */ } };
+const loadQueue = async () => { if (stop || document.hidden || !remember('code')) return; try { const s = await api('/api/uebersicht?nur=davor'); showQueue($('queue'), s.davor); capMissed(s.captcha); } catch { /* beim nächsten Mal */ } };
 ready.then(() => { viewSwitch($('view'), show); show(); setInterval(() => stop || load(), 3000); loadQueue(); setInterval(loadQueue, 5000); });
 </script></body></html>

@@ -37,6 +37,29 @@ def _fetch(did):
     return _known[did]
 
 
+HINT = "Links wurden übersprungen"  # reiner Hinweis, haelt aber den Download auf, bis ihn jemand wegklickt
+UNSOLVABLE = "External solver required"
+
+
+def _waiting_link():
+    """Download, der gerade am Captcha haengt. Der Hinweis von JDownloader nennt ihn nicht."""
+    found = call("/downloadsV2/queryLinks", {"status": True, "running": True, "url": True, "maxResults": -1, "startAt": 0}, timeout=10) or []
+    hits = [l for l in found if "captcha" in str(l.get("status") or "").lower()]
+    return next((l for l in hits if l.get("running")), hits[0] if len(hits) == 1 else {})
+
+
+def _unsolvable(job):
+    link = _waiting_link()
+    kind = (re.search(r"'([^'\n]{3,40})'", job["text"]) or ["", "Diese Art Captcha"])[1]
+    url = str(link.get("url") or "")
+    job.update(titel="Captcha nur im Browser lösbar", fuer=link.get("uuid"), knoepfe=[["ok", "Verstanden"]],
+               text=f"Der Anbieter verlangt ein Captcha, das JDownloader nicht anzeigen kann ({kind}). Der Download wird übersprungen. "
+                    "Du kannst die Datei direkt auf der Seite des Anbieters laden.")
+    if re.match(r"https?://", url):
+        job.update(seite=url, hoster=url.split("/")[2].removeprefix("www."))
+    return job
+
+
 def _shape(did, kind, p, wanted):
     name = kind.rsplit(".", 1)[-1]
     get = lambda *keys: next((str(p[k]) for k in keys if p.get(k) not in (None, "")), "")
@@ -46,6 +69,8 @@ def _shape(did, kind, p, wanted):
     job["angaben"] = [[label, value] for label, value in (
         ("Adresse", get("url")), ("Archiv", get("archivename")), ("Datei", get("linkname") or get("filepath") or get("file")),
         ("Paket", get("packagename"))) if value]
+    if job["titel"].startswith(UNSOLVABLE):
+        return _unsolvable(job)
     ok, cancel = _plain(get("okbuttontext")) or "Weiter", _plain(get("cancelbuttontext")) or "Abbrechen"
     if {"username", "password"} <= wanted:
         job["felder"] = [{"id": "username", "name": "Benutzername", "art": "text"}, {"id": "password", "name": "Passwort", "art": "password"},
@@ -89,6 +114,9 @@ def try_list():
         found = _open()
         if not found:
             return
+        if found[0]["titel"] == HINT:
+            call("/dialogs/answer", int(found[0]["id"][1:]), {"closereason": "OK", "dontshowagainselected": True})
+            return
         left, done = _untried(found[0])
         if left and len(done) < TRIES:
             done.append(left[0])  # vorher merken: kein Passwort zweimal
@@ -100,6 +128,8 @@ def jobs():
     with _lock:
         out = []
         for job in _open():
+            if job["titel"] == HINT:
+                continue
             left, done = _untried(job)
             if not (left and len(done) < TRIES):
                 out.append(job)
@@ -125,6 +155,8 @@ def _open():
 def owner(job, owners):
     """Wessen Link hat die Frage ausgeloest? "" = unbekannt, dann sehen sie die Administratoren."""
     p = job["daten"]
+    if job.get("fuer"):
+        return owners.of_link(job["fuer"])
     if str(p.get("linkid") or "").lstrip("-").isdigit():
         return owners.of_link(int(p["linkid"]))
     if p.get("archivelinkids"):
@@ -139,7 +171,7 @@ def owner(job, owners):
 
 
 def public(job, me):
-    out = {k: v for k, v in job.items() if k not in ("daten", "typ")}
+    out = {k: v for k, v in job.items() if k not in ("daten", "typ", "fuer")}
     if job["typ"] in LINK_PASSWORDS:
         left, done = _untried(job)
         if done:

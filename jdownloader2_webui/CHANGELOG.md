@@ -1,5 +1,12 @@
 # Änderungen
 
+## 26.09.1-45
+
+- Captchas und Rückfragen haben jetzt einen festen Platz oben auf der Startseite und in den Listen, mit Anbieter, Restzeit und Knopf zum Lösen. Sie erscheinen dort zusätzlich zum Fenster der Erweiterung und ohne sie.
+- Wurde ein Download wegen eines verpassten Captchas übersprungen, lässt er sich dort mit einem Tipp noch einmal versuchen.
+- Kann JDownloader ein Captcha gar nicht anzeigen (z. B. Cloudflare Turnstile), bekommt der betroffene Benutzer eine verständliche Meldung mit einem Knopf zur Seite des Anbieters. Bisher sahen das nur Administratoren, auf Englisch.
+- Der Hinweis „Links wurden übersprungen“ hält die Downloads nicht mehr auf.
+
 ## 26.09.1-44
 
 - Neuer roter Hinweis: Warten die eigenen Downloads, weil vorher noch welche eines anderen Benutzers dran sind, steht das jetzt mit Anzahl, Name und geschätzter Wartezeit auf der Startseite, in den Listen und im Fenster der Erweiterung (1.7.1).

@@ -89,7 +89,8 @@ und wer die Ordner anders erreicht (z. B. über Samba), sieht dort alle Dateien.
 ## Captchas und Rückfragen
 
 Wartet JDownloader auf ein Captcha, ein Passwort oder eine andere Antwort, erscheint die Frage auf der
-Webseite und mit der Erweiterung als Fenster. Jeder Benutzer sieht die Fragen zu seinen Links, alles
+Webseite und mit der Erweiterung als Fenster. Auf der Startseite und in den Listen steht sie zusätzlich oben, bis sie
+beantwortet ist. reCAPTCHA und hCaptcha brauchen die Erweiterung, einfache Bild-Captchas gehen auch ohne. Jeder Benutzer sieht die Fragen zu seinen Links, alles
 Übrige sehen die Administratoren.
 
 Bei passwortgeschützten Links werden vorher die zwei neuesten Passwörter aus der gemeinsamen Liste
